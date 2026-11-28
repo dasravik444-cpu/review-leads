@@ -98,17 +98,22 @@ def brochure():
 def test_the_india_brochure_shows_every_service_as_a_picture_without_prices_and_no_number_in_the_public_copy():
     b = brochure()
     d = json.loads((ROOT / "marketing" / "brochure-in.json").read_text(encoding="utf-8"))
-    html = b.build_html({**d, "phone": "", "email": ""})
+    html = b.build_html({**d, "phone": ""})
     words = visible(html).lower()
     for price in PRICE_WORDS:
         assert not has_word(words, price), price
     for s in d["services"] + d["steps"]:
         assert s["art"] in b.ART, s["art"]                                  # a drawing for every service and step
-    for text in ("Your review QR code", "Pay & review in one scan", "Review requests on WhatsApp", "Monthly review report"):
-        assert html.replace("&amp;", "&").count(text) == 1, text
-    assert "Scan to WhatsApp" not in html and "wa.me" not in html            # the public copy: no number, no chat code
-    mine = b.build_html({**d, "phone": "+91 90000 00000", "email": ""})
-    assert "+91 90000 00000" in mine and "Scan to WhatsApp" in mine
+    text = html.replace("&amp;", "&").replace("&#x27;", "'")
+    for what in ("Grow your Google reviews", "Need a website? We build that too.", "Need online ads? We run them too.",
+                 "Google Ads, Meta (Facebook & Instagram)", "Let's talk for 5 minutes.", "das.ravik002@gmail.com"):
+        assert text.count(what) >= 1, what
+    assert "15 minutes" not in text and "das.ravik004" not in text          # the owner's changes of 28 November 2026
+    assert html.count('class="tile wide"') == 2 and 'class="wides"' in html  # website and ads banners side by side
+    assert "+91" not in visible(html)                                        # the public copy: no number
+    mine = b.build_html({**d, "phone": "+91 90000 00000"})
+    assert mine.count("+91 90000 00000") == 2                                # your copy: on both pages
     assert f"edition {d['edition']}" in html.split("<title>")[1].split("</title>")[0]
     pdf = (ROOT / "marketing" / "pitch-in.pdf").read_bytes()                 # the e-mails' PDF is this edition
     assert f"edition {d['edition']}".encode() in pdf and b"90000" not in pdf
+    assert not (ROOT / "marketing" / "Aurenflow-customer-growth.pdf").exists()   # one PDF only, since 28 Nov 2026

@@ -1,127 +1,117 @@
 {
-  "_comment": "The India brochure (marketing/pitch-in.pdf), in the Aurenflow navy-and-gold style of the clinic and international brochures. Change the words here, then: python marketing/build_brochure.py. No prices (15 October 2026). Your phone is NOT kept here (this repository is public): it goes only into your own copy, built with --phone.",
+  "_comment": "The India overview PDF (marketing/pitch-in.pdf). Change the words here, then: python marketing/build_brochure.py. Your phone is NOT kept here (this repository is public): it is added only to your own copy, built with --phone.",
   "brand": "Aurenflow",
-  "tagline": "Google reviews for cafés, restaurants, salons & gyms",
-  "edition": "IN-2026-11-18",
-  "headline": "More Google reviews. More customers walking in.",
-  "subline": "One scan opens your Google review page. We make it easy for every happy customer to review you, track your reviews every month and help you show up higher on Google Maps.",
+  "tagline": "Customer growth for local businesses",
+  "edition": "IN-2026-11-28",
+  "headline": "Bring old customers back. Win new ones.",
+  "subline": "We bring past customers back, keep your regulars coming, grow your Google reviews and get you seen by more people. The result: more sales.",
   "services": [
     {
-      "art": "qr",
-      "title": "Your review QR code",
-      "text": "On tables, the counter and bills: one scan opens your Google review page."
+      "art": "sales",
+      "title": "Boost your sales",
+      "text": "Bring past customers back through your door."
     },
     {
-      "art": "payreview",
-      "title": "Pay & review in one scan",
-      "text": "One QR: customers pay by UPI and leave a review, all in one place."
+      "art": "reviews",
+      "title": "Grow your Google reviews",
+      "text": "Happy customers, asked at the right moment."
     },
     {
-      "art": "print",
-      "title": "Print-ready designs",
-      "text": "Table tents, counter cards and window stickers with your name."
+      "art": "followup",
+      "title": "Automatic follow-ups",
+      "text": "Every customer hears from you. You lift no finger."
     },
     {
-      "art": "whatsapp",
-      "title": "Review requests on WhatsApp",
-      "text": "Your customer list gets a friendly thank-you with your review link."
+      "art": "reminder",
+      "title": "Rebooking reminders",
+      "text": "A friendly nudge when it is time to come back."
     },
     {
-      "art": "report",
-      "title": "Monthly review report",
-      "text": "New reviews and your star rating, month by month."
+      "art": "winback",
+      "title": "Win back lost customers",
+      "text": "A warm welcome back for those who drifted away."
     },
     {
-      "art": "insights",
-      "title": "What Google brings you",
-      "text": "Calls, directions and website visits from your Google profile."
+      "art": "payment",
+      "title": "Missed-payment reminders",
+      "text": "Polite, private and always on time."
     },
     {
-      "art": "preview",
+      "art": "website",
       "wide": true,
-      "title": "See it with your name on it, free.",
-      "text": "Reply “yes” and we send you a free preview: your own QR design with your business's name, ready to print. No cost, no obligation."
-    }
-  ],
-  "facts": [
-    {
-      "big": "5–9%",
-      "text": "more revenue per extra star for independent restaurants",
-      "cite": "Harvard Business School, M. Luca (2011)"
+      "title": "Need a website? We build that too.",
+      "text": "A fast, good-looking site that turns visitors into bookings, set up and looked after for you."
     },
     {
-      "big": "31%",
-      "text": "of people only use businesses rated 4.5 stars or more",
-      "cite": "BrightLocal Local Consumer Review Survey 2026"
-    },
-    {
-      "big": "No. 1",
-      "text": "Google is the review site people use most to choose",
-      "cite": "BrightLocal Local Consumer Review Survey 2026"
+      "art": "ads",
+      "wide": true,
+      "title": "Need online ads? We run them too.",
+      "text": "Google Ads, Meta (Facebook & Instagram) and other online ad campaigns, run for you if you need them."
     }
   ],
   "steps": [
     {
-      "art": "scan",
-      "title": "Customers scan",
-      "text": "At the table, the counter or on the bill. No app."
+      "art": "talk",
+      "title": "Tell us your challenges",
+      "text": "Quiet days, few reviews, customers drifting away."
     },
     {
-      "art": "reviews",
-      "title": "They review",
-      "text": "Stars and a line on Google, in seconds. Never needed to pay."
+      "art": "dig",
+      "title": "We dig deep",
+      "text": "We study your customers, reviews and competitors."
     },
     {
-      "art": "remind",
-      "title": "We follow up",
-      "text": "Customers who agreed get up to 3 friendly WhatsApp reminders."
+      "art": "approve",
+      "title": "We build your plan",
+      "text": "Share your customer list. We write, you approve."
     },
     {
       "art": "growth",
       "title": "You see results",
-      "text": "More reviews, a better rating, a clear monthly report."
+      "text": "More visits, more reviews, a clear monthly report."
     }
   ],
   "industries": [
     {
-      "icon": "cup",
-      "label": "Cafés"
+      "icon": "gym",
+      "label": "Gyms"
     },
     {
-      "icon": "dish",
-      "label": "Restaurants"
+      "icon": "yoga",
+      "label": "Yoga & dance studios"
     },
     {
-      "icon": "glass",
-      "label": "Bars & pubs"
-    },
-    {
-      "icon": "cake",
-      "label": "Bakeries & sweets"
+      "icon": "karate",
+      "label": "Martial arts schools"
     },
     {
       "icon": "scissors",
       "label": "Salons & spas"
     },
     {
-      "icon": "gym",
-      "label": "Gyms & studios"
-    },
-    {
       "icon": "bed",
-      "label": "Hotels & stays"
+      "label": "Hotels"
     },
     {
-      "icon": "bag",
-      "label": "Shops & boutiques"
+      "icon": "cup",
+      "label": "Restaurants & cafés"
+    },
+    {
+      "icon": "paw",
+      "label": "Pet groomers"
+    },
+    {
+      "icon": "wrench",
+      "label": "Garages"
     }
   ],
   "promises": [
-    "Within Google's rules: everyone is asked the same way, no rewards",
+    "You approve every message before it goes out",
     "Your customer list stays yours, always",
-    "Nothing to install: customers only need their phone camera"
+    "Fully within Google's review rules"
   ],
-  "cta_title": "Get your free preview.",
-  "cta_text": "Reply “yes” to our message or scan the code: we send your free preview, ready to print. No cost, no obligation.",
-  "contact_fallback": "Simply reply to our message"
+  "cta_title": "Let's talk for 5 minutes.",
+  "cta_text": "We'll look at your customers together and show you the first messages we'd send. No obligation.",
+  "contact_fallback": "Simply reply to our e-mail",
+  "email": "das.ravik002@gmail.com"
 }

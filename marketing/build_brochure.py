@@ -1,15 +1,18 @@
-"""The India brochure (marketing/pitch-in.pdf): two pages, US Letter, in the Aurenflow navy-and-gold style of the
-clinic (clinic-growth) and international (worldreach) brochures: a serif headline face (Playfair Display) with a
-clean sans body (Inter), deep navy with a muted gold accent, very little text, a drawn illustration per service
-(inline SVG made here: no stock images, nothing to license). No prices (15 October 2026). Words: brochure-in.json.
+"""The India overview PDF for businesses (marketing/pitch-in.pdf), attached to every first e-mail and WhatsApp chat:
+two pages, US Letter. The same design as Aurenflow International's brochure (its build_brochure.py, copied here on
+28 November 2026 at the owner's request), with India's words in marketing/brochure-in.json.
 
-    python marketing/build_brochure.py                    # -> marketing/pitch-in.pdf (no phone in it)
-    python marketing/build_brochure.py --png              # also page images, to check the layout
-    python marketing/build_brochure.py --phone "+91 ..." --out Aurenflow-India-overview.pdf
-                                                          # your own copy: your WhatsApp number and a scan-to-chat code
+    python marketing/build_brochure.py                       # -> marketing/pitch-in.pdf (no phone in it)
+    python marketing/build_brochure.py --png                 # also page images, to check the layout
+    python marketing/build_brochure.py --phone "+91 ..." --email you@x.com --out ~/aurenflow.india.pdf
+                                                             # your own copy with your contact details (never uploaded)
 
-The edition goes into the PDF's title: the tablet attaches your own copy only when it is the same edition as the PDF
-in the code (scripts/local_run.py attachment), never an outdated one.
+The look follows financial-services brochures: a serif headline face (Playfair Display) with a clean sans body
+(Inter), deep navy with a muted gold accent, warm white, generous space, very little text. Every service is one
+short line with a drawn illustration (inline SVG, made here: no stock images, nothing to license). No logo and no
+prices (the owner's decision, 13 November 2026). The words live in marketing/brochure.json.
+
+Printed to PDF by Chromium (Playwright, through node), with the fonts embedded (marketing/fonts).
 """
 from __future__ import annotations
 
@@ -17,9 +20,11 @@ import argparse
 import base64
 import html
 import json
+import os
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
-from urllib.parse import quote
 
 HERE = Path(__file__).resolve().parent
 INK, NAVY, NAVY2 = "#0E1A2B", "#13294B", "#1F3A63"
@@ -28,7 +33,6 @@ IVORY, PANEL = "#FBF9F4", "#F3EEE4"
 SKY, SKY_D = "#D3DDEA", "#8EA6C6"
 SKIN, HAIR = "#E7B48E", "#3B2A22"
 GREY, LINE = "#566070", "#E4DDCF"
-GREEN, GREEN_L = "#1F8A5B", "#D7EFE3"                 # WhatsApp's chat colours, in the brochure's muted tone
 
 
 def esc(s) -> str:
@@ -37,7 +41,9 @@ def esc(s) -> str:
 
 def fonts_css() -> str:
     out = []
-    for f in sorted(x for x in (HERE / "fonts").glob("*.woff2") if "rupee" not in x.name):   # no prices: no ₹
+    for f in sorted((HERE / "fonts").glob("*.woff2")):
+        if "rupee" in f.name:                # no prices any more, so no rupee sign: only the latin fonts
+            continue
         family = "Serif" if f.name.startswith("playfair") else "Sans"
         parts = f.stem.split("-")
         weight, style = parts[-2], parts[-1]
@@ -157,6 +163,23 @@ ART = {
         f'<rect x="94" y="72" width="26" height="9" rx="4.5" fill="{GOLD}"/>'
         f'<rect x="30" y="84" width="100" height="3.5" rx="1.7" fill="{SKY}"/>'
         f'<rect x="30" y="91" width="70" height="3.5" rx="1.7" fill="{SKY}"/>'),
+    # Online ads (Google, Meta and others): a megaphone calling out, an ad card with its "Ad" badge and a click.
+    "ads": lambda: svg(
+        f'<path d="M26 58 L58 46 V86 L26 74z" fill="{NAVY}"/>'
+        f'<rect x="18" y="56" width="12" height="20" rx="3" fill="{NAVY2}"/>'
+        f'<path d="M36 76 L42 94 H50 L46 78" fill="{SKY_D}"/>'
+        f'<path d="M64 54 q8 12 0 24" fill="none" stroke="{GOLD}" stroke-width="3"/>'
+        f'<path d="M70 48 q13 18 0 36" fill="none" stroke="{GOLD}" stroke-width="3" opacity=".6"/>'
+        f'<rect x="84" y="22" width="60" height="74" rx="8" fill="#fff" stroke="{NAVY}" stroke-width="2.4"/>'
+        f'<rect x="92" y="30" width="18" height="10" rx="5" fill="{GOLD}"/>'
+        f'<text x="101" y="38" font-family="BSans" font-weight="700" font-size="7.5" fill="#fff" '
+        f'text-anchor="middle">Ad</text>'
+        f'<rect x="92" y="46" width="44" height="22" rx="4" fill="{SKY}"/>'
+        f'<path d="M96 66 L106 55 L113 62 L119 57 L132 66z" fill="{SKY_D}"/>'
+        f'<rect x="92" y="74" width="36" height="4" rx="2" fill="{NAVY}"/>'
+        f'<rect x="92" y="82" width="22" height="8" rx="4" fill="{GOLD}"/>'
+        f'<path d="M122 84 L122 104 L127 99 L132 108 L136 106 L131 97 L138 96z" fill="{NAVY}" stroke="#fff" '
+        f'stroke-width="1.6"/>'),
     "talk": lambda: svg(
         person(62, 66, NAVY, 1.0) + person(114, 66, GOLD, 1.0, hair="#6B4A32")
         + f'<rect x="36" y="16" width="50" height="30" rx="10" fill="#fff" stroke="{NAVY}" stroke-width="2"/>'
@@ -194,109 +217,7 @@ ART = {
           f'<path d="M111 9 L121 9 L119 19" fill="none" stroke="{GOLD}" stroke-width="3"/>'),
 }
 
-def qr_block(x: float, y: float, s: float, dark: str = NAVY) -> str:
-    """A small QR-code-like square (a picture, not a working code)."""
-    out = [f'<rect x="{x}" y="{y}" width="{s * 13}" height="{s * 13}" rx="{s * .6}" fill="#fff"/>']
-    finder = lambda fx, fy: (f'<rect x="{fx}" y="{fy}" width="{s * 4}" height="{s * 4}" fill="none" stroke="{dark}" '
-                             f'stroke-width="{s * .9}"/><rect x="{fx + s * 1.3}" y="{fy + s * 1.3}" width="{s * 1.4}" '
-                             f'height="{s * 1.4}" fill="{dark}"/>')
-    out.append(finder(x + s * .8, y + s * .8) + finder(x + s * 8.2, y + s * .8) + finder(x + s * .8, y + s * 8.2))
-    for (cx, cy) in ((6, 1), (6, 3), (5.5, 5.5), (8, 6), (10, 6.5), (6.5, 8), (9, 8.5), (11, 9), (8, 10.5),
-                     (10.5, 11), (6, 11), (1, 6), (3, 6.5), (4.5, 5.5)):
-        out.append(f'<rect x="{x + cx * s}" y="{y + cy * s}" width="{s * 1.2}" height="{s * 1.2}" fill="{dark}"/>')
-    return "".join(out)
-
-
-def phone(x: float, y: float, inner: str, w: float = 50, h: float = 86) -> str:
-    return (f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="9" fill="{NAVY}"/>'
-            f'<rect x="{x + 4.5}" y="{y + 8}" width="{w - 9}" height="{h - 16}" rx="3.5" fill="#fff"/>{inner}')
-
-
-ART.update({
-    "qr": lambda: svg(
-        f'<path d="M50 30 H110 L118 104 H42z" fill="{NAVY}"/>'
-        + qr_block(57, 38, 3.5)
-        + f'<rect x="56" y="88" width="48" height="4" rx="2" fill="{GOLD}"/>'
-          f'<rect x="62" y="95" width="36" height="3" rx="1.5" fill="{SKY_D}"/>'
-        + star(30, 40, 9, GOLD) + star(134, 36, 6, GOLD_L) + star(138, 78, 8, GOLD)),
-    "payreview": lambda: svg(
-        phone(54, 16, f'<rect x="64" y="30" width="30" height="8" rx="4" fill="{GOLD}"/>'
-                      f'<text x="79" y="36.5" text-anchor="middle" font-family="BSans" font-weight="700" font-size="6.3" '
-                      f'fill="#fff">PAY UPI</text>'
-                      + "".join(star(63 + i * 8, 52, 3.4) for i in range(5))
-                      + f'<rect x="63" y="62" width="32" height="7" rx="3.5" fill="#fff" stroke="{NAVY}" stroke-width="1.4"/>'
-                        f'<rect x="66" y="64.8" width="26" height="1.6" rx=".8" fill="{SKY_D}"/>'
-                        f'<rect x="63" y="76" width="22" height="3" rx="1.5" fill="{SKY}"/>'
-                        f'<rect x="63" y="82" width="28" height="3" rx="1.5" fill="{SKY}"/>')
-        + f'<circle cx="114" cy="40" r="14" fill="{GOLD}"/><path d="M107 40 l5 5 l9 -10" fill="none" stroke="#fff" '
-          f'stroke-width="3.2"/>' + qr_block(16, 60, 2.6)),
-    "print": lambda: svg(
-        f'<path d="M30 98 L52 38 L74 98z" fill="{NAVY}"/><path d="M74 98 L52 38 L60 38 L84 98z" fill="{NAVY2}"/>'
-        + qr_block(43, 58, 1.7)
-        + f'<rect x="92" y="40" width="44" height="60" rx="4" fill="#fff" stroke="{NAVY}" stroke-width="2.2"/>'
-          f'<rect x="99" y="48" width="30" height="4" rx="2" fill="{GOLD}"/>'
-        + qr_block(103, 58, 1.7, NAVY)
-        + f'<rect x="99" y="88" width="30" height="3" rx="1.5" fill="{SKY_D}"/>'
-          f'<circle cx="128" cy="30" r="11" fill="{GOLD_L}"/>' + star(128, 30, 6, GOLD)),
-    "whatsapp": lambda: svg(
-        phone(30, 14, f'<rect x="34.5" y="22" width="41" height="9" fill="{GREEN}"/>'
-                      f'<rect x="39" y="38" width="30" height="12" rx="4" fill="{GREEN_L}"/>'
-                      f'<rect x="42" y="42" width="22" height="2.4" rx="1.2" fill="{GREEN}"/>'
-                      f'<rect x="44" y="55" width="27" height="10" rx="4" fill="{SKY}"/>'
-                      + "".join(star(45 + i * 5, 74, 2.1) for i in range(5))
-                      + f'<rect x="39" y="80" width="26" height="2.4" rx="1.2" fill="{SKY_D}"/>')
-        + f'<rect x="90" y="22" width="48" height="30" rx="12" fill="{GREEN}"/><path d="M100 50 L96 60 L109 51z" '
-          f'fill="{GREEN}"/>' + heart(114, 35, 0.9, "#fff")
-        + f'<rect x="96" y="62" width="42" height="24" rx="10" fill="{GOLD_L}"/>'
-        + "".join(star(104 + i * 7.5, 74, 2.9) for i in range(4))),
-    "report": lambda: svg(
-        f'<rect x="28" y="22" width="88" height="80" rx="6" fill="#fff" stroke="{NAVY}" stroke-width="2.4"/>'
-        f'<rect x="38" y="32" width="40" height="5" rx="2.5" fill="{NAVY}"/>'
-        f'<rect x="40" y="74" width="10" height="18" rx="1.5" fill="{SKY}"/><rect x="55" y="66" width="10" height="26" rx="1.5" fill="{SKY_D}"/>'
-        f'<rect x="70" y="56" width="10" height="36" rx="1.5" fill="{GOLD_L}"/><rect x="85" y="46" width="10" height="46" rx="1.5" fill="{GOLD}"/>'
-        f'<path d="M40 64 L58 56 L74 50 L100 38" fill="none" stroke="{NAVY}" stroke-width="2.4"/>'
-        f'<circle cx="122" cy="40" r="17" fill="{GOLD}"/>'
-        f'<text x="122" y="45" text-anchor="middle" font-family="BSerif" font-weight="700" font-size="13" fill="#fff">4.8</text>'
-        + star(122, 66, 6, GOLD) + star(134, 92, 5, GOLD_L)),
-    "insights": lambda: svg(
-        f'<rect x="22" y="30" width="80" height="62" rx="8" fill="{SKY}"/>'
-        f'<path d="M22 62 Q50 50 66 64 T102 58" fill="none" stroke="#fff" stroke-width="5"/>'
-        f'<path d="M48 30 L56 92" stroke="#fff" stroke-width="4"/>'
-        f'<path d="M62 34 c-10 0 -16 7 -16 15 c0 11 16 26 16 26 s16 -15 16 -26 c0 -8 -6 -15 -16 -15z" fill="{GOLD}"/>'
-        f'<circle cx="62" cy="49" r="6" fill="#fff"/>'
-        f'<circle cx="124" cy="36" r="13" fill="{NAVY}"/>'
-        f'<path d="M118 31 q0 9 9 11 l2.4 -2.4 l-3 -2.4 l-1.6 1.6 q-3 -1.5 -4.2 -4.2 l1.6 -1.6 l-2.4 -3z" fill="#fff"/>'
-        f'<circle cx="124" cy="68" r="13" fill="{NAVY}"/><path d="M118 72 L124 62 L130 72 L124 69z" fill="#fff"/>'
-        f'<circle cx="124" cy="100" r="11" fill="{GOLD_L}"/><path d="M118 100 h12 M124 94 v12" stroke="{NAVY}" stroke-width="2.4"/>'),
-    "preview": lambda: svg(
-        f'<path d="M34 26 H94 L102 104 H26z" fill="{NAVY}"/>' + qr_block(42, 36, 3.1)
-        + f'<rect x="40" y="82" width="48" height="4" rx="2" fill="{GOLD}"/>'
-          f'<text x="64" y="96" text-anchor="middle" font-family="BSerif" font-style="italic" font-size="9" fill="#fff">'
-          f'Your Cafe</text>'
-          f'<rect x="108" y="44" width="38" height="26" rx="10" fill="{GOLD}"/><path d="M118 68 L114 78 L126 69z" fill="{GOLD}"/>'
-          f'<text x="127" y="62" text-anchor="middle" font-family="BSans" font-weight="800" font-size="11" fill="#fff">YES</text>'),
-    "scan": lambda: svg(
-        person(46, 58, SKY_D, 1.0)
-        + phone(64, 34, f'<rect x="69" y="42" width="21" height="2" fill="{GOLD}"/>', w=30, h=48)
-        + f'<path d="M58 74 Q62 66 66 62" fill="none" stroke="{SKY_D}" stroke-width="5"/>'
-          f'<path d="M98 52 L112 46 M98 60 L114 60 M98 68 L112 74" stroke="{GOLD}" stroke-width="2.4" stroke-dasharray="3 3"/>'
-        + qr_block(114, 44, 2.6)),
-    "remind": lambda: svg(
-        phone(56, 16, f'<rect x="65" y="30" width="26" height="10" rx="4" fill="{GREEN_L}"/>'
-                      f'<rect x="70" y="46" width="26" height="10" rx="4" fill="{GREEN_L}"/>'
-                      f'<rect x="65" y="62" width="26" height="10" rx="4" fill="{GREEN_L}"/>'
-                      f'<rect x="80" y="78" width="15" height="7" rx="3" fill="{SKY}"/>')
-        + f'<circle cx="122" cy="36" r="12" fill="{GOLD}"/>'
-          f'<text x="122" y="41" text-anchor="middle" font-family="BSans" font-weight="800" font-size="13" fill="#fff">3</text>'
-          f'<path d="M30 40 q-8 14 0 28 M40 46 q-5 8 0 16" fill="none" stroke="{GOLD_L}" stroke-width="3"/>'),
-})
-
 ICONS = {
-    "dish": '<path d="M3 16h18M5 16a7 7 0 0 1 14 0M12 9V7M10 7h4M4 19h16"/>',
-    "glass": '<path d="M7 3h10l-1 7a4 4 0 0 1-8 0zM12 14v6M8 20h8M7.5 7h9"/>',
-    "cake": '<path d="M4 20h16v-6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2zM4 16c2 1.5 4 1.5 5.3 0 1.4 1.5 4 1.5 5.4 0 1.3 1.5 3.3 1.5 5.3 0M12 12V8M12 5.5v.5"/>',
-    "bag": '<path d="M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2"/>',
-
     "gym": '<path d="M5 12h14M3 9v6M21 9v6M6 7v10M18 7v10"/>',
     "yoga": '<circle cx="12" cy="4" r="2"/><path d="M12 7v7M12 9l-6-3M12 9l6-3M4 18c3-3 5-4 8-4s5 1 8 4M6 20h12"/>',
     "karate": '<path d="M2 10.5h7M15 10.5h7M2 13.5h7M15 13.5h7M10.5 14l-3 6M13.5 14l3 6"/><rect x="9" y="9" width="6" height="6" rx="1.2"/>',
@@ -350,6 +271,12 @@ h1 em {{ font-style: italic; font-weight: 400; color: {GOLD}; }}
 .tile.wide .art svg {{ height: 0.98in; }}
 .tile.wide b {{ color: #fff; margin-top: 0; font-size: 15.5pt; }}
 .tile.wide p {{ color: #C9D3E2; font-size: 10.4pt; }}
+.wides {{ grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }}
+.wides .tile.wide {{ grid-column: auto; grid-template-columns: 1.2in 1fr; gap: 14px; padding: 9px 16px 9px 9px; }}
+.wides .tile.wide .art {{ height: 1in; }}
+.wides .tile.wide .art svg {{ height: 0.92in; }}
+.wides .tile.wide b {{ font-size: 12.8pt; }}
+.wides .tile.wide p {{ font-size: 9.4pt; margin-top: 5px; }}
 .strip {{ margin-top: auto; display: flex; justify-content: space-between; align-items: center; gap: 16px;
           border-top: 1px solid {LINE}; padding-top: 13px; }}
 .strip .ask {{ font-family: BSerif; font-size: 13.5pt; color: {NAVY}; font-weight: 500; }}
@@ -376,15 +303,6 @@ h1 em {{ font-style: italic; font-weight: 400; color: {GOLD}; }}
 .cta h2 {{ font-family: BSerif; font-weight: 500; font-size: 25pt; line-height: 1.1; }}
 .cta p {{ font-size: 10.6pt; color: #C9D3E2; margin-top: 8px; max-width: 3.7in; }}
 .cta .contact {{ flex-direction: column; align-items: flex-start; gap: 10px; color: #fff; font-size: 11.6pt; }}
-.facts {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }}
-.fact {{ background: {IVORY}; border-radius: 14px; padding: 14px 16px; }}
-.fact .big {{ font-family: BSerif; font-weight: 600; font-size: 25pt; color: {GOLD}; line-height: 1; }}
-.fact p {{ font-size: 9.8pt; color: {INK}; margin-top: 7px; line-height: 1.35; font-weight: 600; }}
-.fact cite {{ display: block; font-style: normal; font-size: 7.6pt; color: #8A92A0; margin-top: 6px; }}
-.cta .scan {{ background: #fff; border-radius: 12px; padding: 8px 8px 5px; text-align: center; flex: none; }}
-.cta .scan svg {{ width: 1.05in; height: 1.05in; display: block; }}
-.cta .scan small {{ display: block; color: {NAVY}; font-size: 7.6pt; font-weight: 700; margin-top: 3px; }}
-.cta .right {{ display: flex; gap: 18px; align-items: center; }}
 .foot {{ display: flex; justify-content: space-between; color: #8A92A0; font-size: 7.8pt; letter-spacing: 1px;
          margin-top: 14px; text-transform: uppercase; }}
 """
@@ -403,27 +321,10 @@ def contact_html(d: dict, light: bool = False) -> str:
 
 
 def headline(text: str) -> str:
-    """The second sentence of the headline in gold italics ("More Google reviews. <em>More customers ...</em>")."""
-    first, dot, rest = esc(text).partition(". ")
-    if not rest:
-        words = first.split(" ")
-        cut = max(1, len(words) - 3)
-        return " ".join(words[:cut]) + " <em>" + " ".join(words[cut:]) + "</em>"
-    return f"{first}.<br><em>{rest}</em>"
-
-
-def scan_code(d: dict) -> str:
-    """The code in the closing box: a WhatsApp chat with you (your own copy), else nothing."""
-    digits = "".join(ch for ch in d.get("phone", "") if ch.isdigit())
-    if not digits:
-        return ""
-    import segno
-
-    link = f"https://wa.me/{digits}?text={quote('Hi! I would like a free preview of my review QR.')}"
-    code = segno.make(link, error="m")
-    path = code.svg_inline(scale=1, border=0, dark=NAVY, omitsize=True)
-    return f'<div class="scan">{path}<small>Scan to WhatsApp</small></div>'
-
+    """The last few words of the headline in gold italics ("... the customers <em>you already have.</em>")."""
+    words = esc(text).split(" ")
+    cut = max(1, len(words) - 3)
+    return " ".join(words[:cut]) + " <em>" + " ".join(words[cut:]) + "</em>"
 
 
 def top(d: dict) -> str:
@@ -431,11 +332,16 @@ def top(d: dict) -> str:
 
 
 def page_one(d: dict) -> str:
-    tiles = "".join(
-        (f'<div class="tile wide"><div class="art">{ART[s["art"]]()}</div><div><b>{esc(s["title"])}</b>'
-         f'<p>{esc(s["text"])}</p></div></div>') if s.get("wide") else
-        (f'<div class="tile"><div class="art">{ART[s["art"]]()}</div><b>{esc(s["title"])}</b>'
-         f'<p>{esc(s["text"])}</p></div>') for s in d["services"])
+    def tile(s: dict) -> str:
+        if s.get("wide"):
+            return (f'<div class="tile wide"><div class="art">{ART[s["art"]]()}</div><div><b>{esc(s["title"])}</b>'
+                    f'<p>{esc(s["text"])}</p></div></div>')
+        return (f'<div class="tile"><div class="art">{ART[s["art"]]()}</div><b>{esc(s["title"])}</b>'
+                f'<p>{esc(s["text"])}</p></div>')
+    wide = [s for s in d["services"] if s.get("wide")]
+    tiles = "".join(tile(s) for s in d["services"] if not s.get("wide"))
+    # One wide banner takes the whole row; two (the website and the online ads) share it, side by side.
+    tiles += (f'<div class="wides">{"".join(map(tile, wide))}</div>' if len(wide) > 1 else "".join(map(tile, wide)))
     return f"""<section class="page">{top(d)}
 <h1>{headline(d["headline"])}</h1>
 <p class="sub">{esc(d["subline"])}</p>
@@ -452,71 +358,43 @@ def page_two(d: dict) -> str:
     inds = "".join(f'<div class="ind"><span class="i">{icon(x["icon"], 19, NAVY, 1.6)}</span>{esc(x["label"])}</div>'
                    for x in d["industries"])
     promise = "".join(f'<div>{icon("check", 20, GOLD, 2.4)}<span>{esc(p)}</span></div>' for p in d["promises"])
-    facts = "".join(f'<div class="fact"><div class="big">{esc(f["big"])}</div><p>{esc(f["text"])}</p>'
-                    f'<cite>{esc(f["cite"])}</cite></div>' for f in d.get("facts", []))
     return f"""<section class="page">{top(d)}
-<div class="label" style="margin-top:0.3in">How it works</div>
+<div class="label" style="margin-top:0.4in">How it works</div>
 <div class="steps">{steps}</div>
-<div class="label">Why Google reviews bring customers</div>
-<div class="facts">{facts}</div>
 <div class="label">Made for</div>
 <div class="inds">{inds}</div>
 <div class="label">Our promise</div>
 <div class="promise">{promise}</div>
-<div class="cta"><div><h2>{esc(d["cta_title"])}</h2><p>{esc(d["cta_text"])}</p></div>
-<div class="right">{contact_html(d, light=True)}{scan_code(d)}</div></div>
+<div class="cta"><div><h2>{esc(d["cta_title"])}</h2><p>{esc(d["cta_text"])}</p></div>{contact_html(d, light=True)}</div>
 <div class="foot"><span>{esc(d["brand"])} · {esc(d["tagline"])}</span><span>2 / 2</span></div>
 </section>"""
 
 
-# This brochure has one section more than WorldReach's (the facts): a little tighter all round.
-TIGHT = """
-h1 { margin-top: 0.28in; font-size: 37pt; }
-.label { margin: 0.2in 0 10px; }
-.step .art { height: 1.18in; } .step .art svg { height: 1.02in; margin-top: 6px; }
-.step b { margin-top: 8px; font-size: 12.2pt; } .step p { font-size: 9.3pt; }
-.fact { padding: 10px 14px; } .fact .big { font-size: 21pt; } .fact p { font-size: 9.2pt; margin-top: 5px; }
-.fact cite { margin-top: 4px; font-size: 7.2pt; }
-.ind { padding: 9px 11px; font-size: 9.4pt; } .ind .i { width: 30px; height: 30px; }
-.promise { margin-bottom: 0.2in; } .promise div { font-size: 10pt; }
-.cta { padding: 20px 22px 20px 26px; gap: 18px; } .cta h2 { font-size: 23pt; }
-.cta > div:first-child { flex: 1; min-width: 0; } .cta .right { gap: 16px; flex: none; }
-.cta .scan { padding: 7px 7px 4px; } .cta .scan svg { width: 0.95in; height: 0.95in; }
-"""
-
-
 def build_html(d: dict) -> str:
-    title = f"{d['brand']}: more Google reviews, edition {d.get('edition', '')}"
+    title = f"{d['brand']} overview, edition {d.get('edition', '')}"
     return (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><title>{esc(title)}</title>'
-            f"<style>{fonts_css()}\n{CSS}\n{TIGHT}</style></head><body>{page_one(d)}{page_two(d)}</body></html>")
+            f"<style>{fonts_css()}\n{CSS}</style></head><body>{page_one(d)}{page_two(d)}</body></html>")
 
 
-
-
-CHROMIUM = "/opt/pw-browsers/chromium"
-
-
-def render(page_html: str, pdf: Path, png: bool = False) -> int:
-    from playwright.sync_api import sync_playwright
-
-    with sync_playwright() as p:
-        kw = {"executable_path": CHROMIUM} if Path(CHROMIUM).exists() else {}
-        browser = p.chromium.launch(**kw)
-        page = browser.new_page(viewport={"width": 816, "height": 1056}, device_scale_factor=2)
-        page.set_content(page_html, wait_until="load")
-        page.evaluate("document.fonts.ready")
-        over = page.evaluate("""() => [...document.querySelectorAll('section.page')]
-            .map((s, i) => [i + 1, s.scrollHeight > s.clientHeight + 1]).filter(x => x[1]).map(x => x[0])""")
-        if over:
-            browser.close()
-            print(f"The text is too long for page {over}: shorten it.")
-            return 3
-        page.pdf(path=str(pdf), width="8.5in", height="11in", print_background=True)
-        if png:
-            for k, el in enumerate(page.query_selector_all("section.page"), start=1):
-                el.screenshot(path=str(pdf.with_name(f"{pdf.stem}-page{k}.png")))
-        browser.close()
-    return 0
+NODE = """
+const { chromium } = require('playwright');
+(async () => {
+  const [html, pdf, png] = process.argv.slice(2);
+  const browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 816, height: 1056 }, deviceScaleFactor: 2 });
+  await page.goto('file://' + html);
+  await page.evaluate(() => document.fonts.ready);
+  const over = await page.evaluate(() => [...document.querySelectorAll('section.page')]
+    .map((s, i) => [i + 1, s.scrollHeight > s.clientHeight + 1]).filter(x => x[1]).map(x => x[0]));
+  if (over.length) { console.error('content runs off page ' + over.join(', ')); process.exit(3); }
+  await page.pdf({ path: pdf, width: '8.5in', height: '11in', printBackground: true });
+  if (png) {
+    const pages = await page.$$('section.page');
+    for (let i = 0; i < pages.length; i++) await pages[i].screenshot({ path: png.replace('%d', String(i + 1)) });
+  }
+  await browser.close();
+})().catch(e => { console.error(e); process.exit(1); });
+"""
 
 
 def main(argv=None) -> int:
@@ -524,11 +402,11 @@ def main(argv=None) -> int:
     ap.add_argument("--out", default=str(HERE / "pitch-in.pdf"))
     ap.add_argument("--png", action="store_true", help="also page images next to the PDF")
     ap.add_argument("--html", action="store_true", help="only write the HTML (no Chromium needed)")
-    ap.add_argument("--phone", default="", help="your WhatsApp number: only for your own copy (never commit it)")
+    ap.add_argument("--phone", default="")
     ap.add_argument("--email", default="")
     a = ap.parse_args(argv)
     d = json.loads((HERE / "brochure-in.json").read_text(encoding="utf-8"))
-    d["phone"], d["email"] = a.phone.strip(), a.email.strip()
+    d["phone"], d["email"] = a.phone.strip(), (a.email.strip() or d.get("email", ""))
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     page = build_html(d)
@@ -536,10 +414,21 @@ def main(argv=None) -> int:
         out.with_suffix(".html").write_text(page, encoding="utf-8")
         print(f"wrote {out.with_suffix('.html')}")
         return 0
-    code = render(page, out, a.png)
-    if code == 0:
-        print(f"wrote {out} (edition {d.get('edition')})")
-    return code
+    with tempfile.TemporaryDirectory() as tmp:
+        src = Path(tmp) / "brochure.html"
+        src.write_text(page, encoding="utf-8")
+        js = Path(tmp) / "print.js"
+        js.write_text(NODE, encoding="utf-8")
+        png = str(out.with_name(out.stem + "-page%d.png")) if a.png else ""
+        env = {**os.environ, "NODE_PATH": os.environ.get("NODE_PATH", "") or subprocess.run(
+            ["npm", "root", "-g"], capture_output=True, text=True).stdout.strip()}
+        r = subprocess.run(["node", str(js), str(src), str(out), png], env=env)
+        if r.returncode != 0:
+            print("Could not print the PDF (needs node with Playwright and Chromium; on the tablet use the PDF that "
+                  "comes with the code)." if r.returncode != 3 else "The text is too long for the page: shorten it.")
+            return 1
+    print(f"wrote {out} (edition {d.get('edition')})")
+    return 0
 
 
 if __name__ == "__main__":

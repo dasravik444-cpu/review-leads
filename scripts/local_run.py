@@ -326,11 +326,9 @@ def attachment() -> Path:
 
 
 def attachments() -> list[Path]:
-    """The PDFs on every first e-mail: the India brochure (attachment(), your own copy once imported) and the
-    international one (Aurenflow International's customer-growth brochure, 19 November 2026). WhatsApp chats get
-    the first one only."""
-    extra = ROOT / "marketing" / "Aurenflow-customer-growth.pdf"
-    return [attachment()] + ([extra] if extra.is_file() and market().code == "in" else [])
+    """The PDFs on every first e-mail: since 28 November 2026 just one, attachment() (India: the customer-growth
+    brochure from marketing/build_brochure.py, your own copy once imported). WhatsApp chats get the same one."""
+    return [attachment()]
 
 
 def gmail_accounts() -> list[tuple[str, str]]:
