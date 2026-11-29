@@ -386,29 +386,44 @@ class Outreach:
 
     def _new_address(self) -> None:
         """A new Gmail address in this account's place (29 November 2026: Google locked das.ravik003 and the owner
-        made a new account) is a new sender to Gmail: it starts the sending plan's slow warm-up again instead of
-        carrying on at the old address's full speed, reads its own inbox from the start, and is not held by a pause
-        of the old address. What the old address did (who got which e-mail, the Do Not Contact list) stays."""
+        made a new account, das.ravik008) is a new sender to Gmail: it starts again with the slower plan for new
+        accounts ([outreach.email] new_account_plan) instead of carrying on at the old address's full speed, reads
+        its own inbox from the start, and is not held by a pause of the old address. What the old address did (who
+        got which e-mail, the Do Not Contact list) stays. A Gmail account the robot has no memory for is new too."""
         addr = str(getattr(self.sender, "address", "") or "").strip().lower()
-        before = self.store.get("sender_address")
-        if not addr or before == addr:
+        if not addr:
             return
-        if before is None and self.store.get("plan_started"):
-            # The address was not remembered before this version (29 November 2026). An account that sent fewer
-            # than 10 e-mails between 36 and 12 hours ago had stopped (das.ravik003, locked): the address it sends
-            # from now is a new sender, even if it already sent a first batch at full speed in the last 12 hours.
-            # An account that kept sending (das.ravik002: hundreds a day) just has its address remembered.
+        before, slow = self.store.get("sender_address"), self.store.get("slow_start")
+        was = ""
+        if before and before != addr:
+            was = before
+        elif slow is None and not self.store.get("plan_started"):
+            was = "-"                                  # no memory: a new account, nothing to say
+        elif slow is None:
+            # The first run of this version (29 November 2026), which knows no earlier address. An account that sent
+            # fewer than 10 e-mails between 36 and 12 hours ago had stopped (das.ravik003, locked): what it sends
+            # from now is a new address, even one that already sent a first batch at full speed in the last 12
+            # hours. One that kept sending (das.ravik002: hundreds a day) carries on.
             now = self.now()
-            idle = self.store.scalar("SELECT COUNT(*) FROM sends WHERE status='sent' AND sent_at>=? AND sent_at<?",
-                                     (now - 36 * 3600, now - 12 * 3600), 0) < 10
-            before = "its earlier address" if idle else None
-        if before:
+            if self.store.scalar("SELECT COUNT(*) FROM sends WHERE status='sent' AND sent_at>=? AND sent_at<?",
+                                 (now - 36 * 3600, now - 12 * 3600), 0) < 10:
+                was = "its earlier address"
+        if was:
+            self.store.set("slow_start", True)
+        if was and was != "-":
             for key in ("plan_started", "plan_sig", "imap_last_uid", "imap_uidvalidity"):
                 self.store.set(key, None)
             self.store.set("paused_until", 0)
-            self.notes.append(f"new Gmail address {addr} (was {before}): its sending plan starts again from the slow "
-                              "first hours")
+            self.notes.append(f"new Gmail address {addr} (was {was}): it starts slowly again (the plan for new "
+                              "accounts)")
+        elif slow is None:
+            self.store.set("slow_start", False)
         self.store.set("sender_address", addr)
+
+    def _plan(self) -> list:
+        """The sending plan of this account: the slower one while it is a new account, else [outreach.email] plan."""
+        e = self.o["email"]
+        return (e.get("new_account_plan") or e["plan"]) if self.store.get("slow_start") else e["plan"]
 
     def _plan_left(self) -> tuple[int, int] | None:
         """[outreach.email] plan: (e-mails this account may send now, the plan's e-mails in the next 24 hours); None
@@ -417,7 +432,8 @@ class Outreach:
         e = self.o["email"]
         if not e.get("plan"):
             return None
-        sig = jdump([e["plan"], e.get("plan_then") or []])
+        plan = self._plan()
+        sig = jdump([plan, e.get("plan_then") or []])
         start = float(self.store.get("plan_started", 0) or 0)
         if not start or self.store.get("plan_sig") != sig:
             start = self.now()
@@ -427,8 +443,8 @@ class Outreach:
         hours = (self.now() - start) / 3600
         then = e.get("plan_then") or None
         sent = self.store.scalar("SELECT COUNT(*) FROM sends WHERE sent_at>=? AND status IN ('sent','invalid')", (start,), 0)
-        left = max(0, math.floor(sending_plan.allowed(e["plan"], then, hours + 1) + 1e-9) - sent)
-        return left, round(sending_plan.allowed(e["plan"], then, hours + 24) - sending_plan.allowed(e["plan"], then, hours))
+        left = max(0, math.floor(sending_plan.allowed(plan, then, hours + 1) + 1e-9) - sent)
+        return left, round(sending_plan.allowed(plan, then, hours + 24) - sending_plan.allowed(plan, then, hours))
 
     def _left_in_24h(self) -> int:
         """Gmail stops an account for a day at about 500 e-mails in 24 hours (follow-ups count): never near that."""

@@ -385,3 +385,12 @@ def test_status_shows_the_sending_plan_and_each_gmail_account(tmp_path, monkeypa
     assert "Sending plan: hour 7" in text and "today's limit" not in text
     assert "Gmail account 2: sending PAUSED until Mon 12 Oct 16:00 - bounce rate 3/40 is too high" in text
     assert "Bounced lately (never e-mailed again): gone@x.in (550 5.1.1 The email account that you tried to reach" in text
+    # account 2 got a new Gmail address (29 November 2026): its own, slower plan, shown on its line
+    two.set("slow_start", True)
+    two.set("plan_started", now - 50 * 3600)                    # day 3 of the slow start
+    two.set("paused_until", 0)
+    e["new_account_plan"] = [[48, 60], [48, 100], [48, 150]]
+    text = r.status_text(now)
+    assert "Sending plan: hour 7, block 2" in text                 # account 1's plan as before
+    assert ("Gmail account 2: 2 sent today, 2 in the last 24 hours; slow start for a new account: day 3, about 50 "
+            "e-mails in the next 24 hours (400 a day from day 7)") in text

@@ -75,6 +75,8 @@ DEFAULTS: dict = {
                   # plan: [[hours, e-mails], ...] then plan_then every [hours, e-mails] (leadgen/outreach/plan.py),
                   # instead of start_per_day/step; max_per_24h: never more from one account in any 24 hours
                   "plan": [], "plan_then": [], "max_per_24h": 450, "spread_minutes": 0,
+                  # new_account_plan: instead of plan for a NEW Gmail account (a slower start), then plan_then
+                  "new_account_plan": [],
                   # too many bounces: sending pauses this long, then starts afresh (judged on new e-mails only)
                   "bounce_pause_hours": 12, "pause_min_bounces": 3,
                   "subjects": [], "first": "", "follow_ups": [], "footer": "", "attachment": ""},
@@ -260,9 +262,11 @@ def _outreach_errors(o: dict) -> list[str]:
     int_in("max_per_24h", 1, 480)      # Gmail stops a free account for a day at about 500 (follow-ups count)
     int_in("run_budget_minutes", 5, 55)
     plan_ok = all(isinstance(b, list) and len(b) == 2 and all(isinstance(x, (int, float)) and not isinstance(x, bool)
-                  and x > 0 for x in b) for b in (e.get("plan") or []) + ([e["plan_then"]] if e.get("plan_then") else []))
+                  and x > 0 for x in b) for b in (e.get("plan") or []) + (e.get("new_account_plan") or [])
+                  + ([e["plan_then"]] if e.get("plan_then") else []))
     if not plan_ok:
-        errors.append("outreach.email.plan must be a list of [hours, e-mails] pairs (plan_then one such pair)")
+        errors.append("outreach.email.plan and new_account_plan must be lists of [hours, e-mails] pairs (plan_then "
+                      "one such pair)")
     int_in("max_bounces_per_day", 1, 50)
     int_in("pause_min_sends", 1, 1000)
     try:

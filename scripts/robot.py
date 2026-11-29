@@ -523,7 +523,7 @@ def email_counts(now: float, m: markets.Market | None = None) -> dict:
         return {}
     today = datetime.fromtimestamp(now, m.tz).date().isoformat()
     out = {"today": 0, "all": 0, "first": 0, "bounced": 0, "days": 0, "last24": 0, "replies": {}, "accounts": [],
-           "plan_started": 0.0, "paused": [], "recent_bounces": []}
+           "plan_started": 0.0, "paused": [], "recent_bounces": [], "slow": []}
     for i, db in enumerate(dbs, start=1):
         try:
             con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
@@ -539,9 +539,12 @@ def email_counts(now: float, m: markets.Market | None = None) -> dict:
             for kind, n in con.execute("SELECT kind, COUNT(*) FROM replies GROUP BY kind").fetchall():
                 out["replies"][kind] = out["replies"].get(kind, 0) + n
             meta = dict(con.execute("SELECT key, value FROM meta WHERE key IN "
-                                    "('plan_started','paused_until','pause_reason')").fetchall())
-            if i == 1:
-                out["plan_started"] = float(json.loads(meta["plan_started"])) if "plan_started" in meta else 0.0
+                                    "('plan_started','paused_until','pause_reason','slow_start')").fetchall())
+            started = float(json.loads(meta["plan_started"]) or 0) if "plan_started" in meta else 0.0
+            if json.loads(meta.get("slow_start") or "false"):
+                out["slow"].append((i, started))           # a new Gmail account: its own, slower plan
+            elif not out["plan_started"]:
+                out["plan_started"] = started
             until = float(json.loads(meta["paused_until"])) if meta.get("paused_until") else 0.0
             if until > now:
                 out["paused"].append((i, until, str(json.loads(meta.get("pause_reason") or '""'))))
@@ -555,19 +558,26 @@ def email_counts(now: float, m: markets.Market | None = None) -> dict:
     return out
 
 
-def plan_text(e: dict, started: float, now: float) -> str:
-    """Where the sending plan stands, for each Gmail account (leadgen/outreach/plan.py)."""
+def plan_text(e: dict, started: float, now: float, new_account: bool = False) -> str:
+    """Where the sending plan stands, for each Gmail account (leadgen/outreach/plan.py); new_account: the slower plan
+    of a new Gmail account ([outreach.email] new_account_plan)."""
     from leadgen.outreach import plan as sending_plan
 
     if not started:
         return "Sending plan: starts with the next e-mail run"
     hours = (now - started) / 3600
     then = e.get("plan_then") or None
-    cur = sending_plan.current(e["plan"], then, hours)
+    plan = (e.get("new_account_plan") or e["plan"]) if new_account else e["plan"]
+    if new_account:
+        nxt = round(sending_plan.allowed(plan, then, hours + 24) - sending_plan.allowed(plan, then, hours))
+        full = sum(length for length, _ in plan) / 24
+        return (f"slow start for a new account: day {hours / 24 + 1:.0f}, about {nxt} e-mails in the next 24 hours "
+                + (f"(400 a day from day {full + 1:.0f})" if hours / 24 < full else "(now at full speed)"))
+    cur = sending_plan.current(plan, then, hours)
     if cur is None:
         return f"Sending plan: finished ({hours:.0f} hours since it started)"
     block, length, count = cur
-    nxt = round(sending_plan.allowed(e["plan"], then, hours + 24) - sending_plan.allowed(e["plan"], then, hours))
+    nxt = round(sending_plan.allowed(plan, then, hours + 24) - sending_plan.allowed(plan, then, hours))
     return (f"Sending plan: hour {hours:.0f}, block {block} ({count} e-mails in {length:g} hours); about {nxt} in the "
             f"next 24 hours, per Gmail account (never more than {e.get('max_per_24h', 450)} in 24 hours)")
 
@@ -708,7 +718,10 @@ def status_text(now: float | None = None) -> str:
                           f"{r.get('positive', 0)}, not interested {r.get('negative', 0)}, other {r.get('other', 0)}",
                       "  " + plan_text(e_cfg, em["plan_started"], now)]
             if len(em["accounts"]) > 1:
-                lines += [f"  Gmail account {i}: {t} sent today, {d} in the last 24 hours" for i, t, d in em["accounts"]]
+                slow = dict(em["slow"])
+                lines += [f"  Gmail account {i}: {t} sent today, {d} in the last 24 hours"
+                          + (f"; {plan_text(e_cfg, slow[i], now, new_account=True)}" if i in slow else "")
+                          for i, t, d in em["accounts"]]
         else:
             cap = daily_limit(em["days"], e_cfg)
             top = e_cfg.get("max_per_day", 40)

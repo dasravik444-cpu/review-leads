@@ -134,6 +134,11 @@ enabled = true
 # e-mails bounce.
 plan = [[6, 50], [6, 75], [6, 100], [6, 100], [12, 100], [12, 120], [12, 125], [12, 150]]
 plan_then = [12, 200]
+# A NEW Gmail account (29 November 2026: das.ravik003 was locked, das.ravik008 took its place; the owner: "start slow
+# and then increase it, don't wanna land in the spam section") starts slower, e-mails per day, 2 days each:
+#   30, 50, 75, 100, 140, 180, 230, 280, 330 - then plan_then (400 a day) from day 19 on.
+# An account counts as new when its address changes in settings.txt (or the robot starts with no memory for it).
+new_account_plan = [[48, 60], [48, 100], [48, 150], [48, 200], [48, 280], [48, 360], [48, 460], [48, 560], [48, 660]]
 max_per_24h = 400
 max_per_run = 40           # e-mails in one hourly run at most (catching up after the night's lead search)
 spread_minutes = 45        # each run's e-mails spread evenly over 45 minutes (17 e-mails: one every ~2.5 minutes)...

@@ -801,7 +801,8 @@ def test_an_account_that_had_stopped_before_its_address_was_remembered_starts_th
         for h in range(0, 60, 1):
             clock.t = ts(2026, 11, 20, 19) + h * 3600
             runner(plan_cfg(), store, client, clock, SmtpWorld()).run()
-        store.set("sender_address", None)
+        store.set("sender_address", None)                     # the version before remembered neither
+        store.set("slow_start", None)
     keep, stopped = stores
     clock.t = ts(2026, 11, 29, 13)                           # account 2 sent nothing for days (Google locked it)
     for h in range(-30, 0):                                  # account 1 kept sending every hour
@@ -820,6 +821,18 @@ def test_an_account_that_had_stopped_before_its_address_was_remembered_starts_th
     assert keep.get("plan_started") == started[0]            # account 1: carries on at full speed
     assert stopped.get("plan_started") > started[1]          # account 2's new address: the warm-up again
     assert keep.get("sender_address") == stopped.get("sender_address") == "me@gmail.com"
+
+
+def test_a_new_account_in_india_starts_with_30_a_day_and_reaches_400_after_18_days():
+    from leadgen.config import load_config
+    from leadgen.outreach import plan as sending_plan
+
+    e = load_config("config/in/outreach.toml")["outreach"]["email"]
+    per_day = [round(sending_plan.allowed(e["new_account_plan"], e["plan_then"], 24 * (d + 1))
+                     - sending_plan.allowed(e["new_account_plan"], e["plan_then"], 24 * d)) for d in range(20)]
+    assert per_day[:2] == [30, 30] and per_day[2] == 50 and per_day[16:18] == [330, 330] and per_day[18:] == [400, 400]
+    assert per_day == sorted(per_day)                                    # never more one day than the next
+    assert sending_plan.allowed(e["plan"], e["plan_then"], 24) > 300     # the usual plan: far faster on day 1
 
 
 def test_several_gmail_accounts_each_email_their_own_share_and_keep_their_own_tab(tmp_path):
@@ -995,6 +1008,7 @@ def india_day(tmp_path, bounce_every: int):
     store.set("plan_started", start - 100 * 3600)
     store.set("plan_sig", jdump([india["plan"], india.get("plan_then") or []]))
     store.set("sender_address", "me@gmail.com")                 # an account the robot knows, sending all along
+    store.set("slow_start", False)
     smtp, clock = SmtpWorld(fail=fail), Clock(start)
     for h in range(24):
         clock.t = start + h * 3600
@@ -1137,8 +1151,9 @@ def test_india_first_email_has_the_international_wording_per_kind_of_business_an
     india = tmp_path / "pitch-in.pdf"
     india.write_bytes(b"%PDF-1.4 india")
     smtp = SmtpWorld()
-    runner(cfg, OutreachStore(str(tmp_path / "o.sqlite")), client, Clock(ts(2026, 11, 19, 11)), smtp, max_emails=3,
-           attach=[str(india)]).run()
+    store = OutreachStore(str(tmp_path / "o.sqlite"))
+    store.set("slow_start", False)                                        # an account sending for weeks already
+    runner(cfg, store, client, Clock(ts(2026, 11, 19, 11)), smtp, max_emails=3, attach=[str(india)]).run()
     by = {m["To"]: m for m in smtp.sent}
     assert [p.get_filename() for p in by["hi@bounce.in"].iter_attachments()] == ["Aurenflow-overview.pdf"]
     salon, gym, cafe = (body_text(by[a]) for a in ("hi@bounce.in", "hi@cultgym.in", "hi@leafcafe.in"))
