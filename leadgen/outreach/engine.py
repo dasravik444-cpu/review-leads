@@ -181,6 +181,7 @@ class Outreach:
             if problem:
                 self.notes.append(problem)
                 return 1, self._summary("not started")
+            self._new_address()
         sheet = None
         if self.use_sheet:
             if self.client is None:
@@ -382,6 +383,23 @@ class Outreach:
         e = self.o["email"]
         days = self.store.scalar("SELECT COUNT(DISTINCT day) FROM sends WHERE status='sent' AND day < ?", (today,), 0)
         return min(e["max_per_day"], e["start_per_day"] + e["step"] * (days // e["step_every_days"]))
+
+    def _new_address(self) -> None:
+        """A new Gmail address in this account's place (29 November 2026: Google locked das.ravik003 and the owner
+        made a new account) is a new sender to Gmail: it starts the sending plan's slow warm-up again instead of
+        carrying on at the old address's full speed, reads its own inbox from the start, and is not held by a pause
+        of the old address. What the old address did (who got which e-mail, the Do Not Contact list) stays."""
+        addr = str(getattr(self.sender, "address", "") or "").strip().lower()
+        before = self.store.get("account_address")
+        if not addr or before == addr:
+            return
+        if before:
+            for key in ("plan_started", "plan_sig", "imap_last_uid", "imap_uidvalidity"):
+                self.store.set(key, None)
+            self.store.set("paused_until", 0)
+            self.notes.append(f"new Gmail address {addr} (was {before}): its sending plan starts again from the slow "
+                              "first hours")
+        self.store.set("account_address", addr)
 
     def _plan_left(self) -> tuple[int, int] | None:
         """[outreach.email] plan: (e-mails this account may send now, the plan's e-mails in the next 24 hours); None

@@ -769,6 +769,30 @@ def test_the_sending_plan_sends_each_hours_share_and_makes_up_missed_runs(tmp_pa
     assert len(smtp2.sent) == 3
 
 
+def test_a_new_gmail_address_in_an_accounts_place_starts_the_warm_up_again(tmp_path):
+    sess, client = sheet_with(plan_leads())
+    smtp, clock = SmtpWorld(), Clock(ts(2026, 11, 20, 19))
+    store = OutreachStore(str(tmp_path / "o.sqlite"))
+    runner(plan_cfg(), store, client, clock, smtp).run()                 # the old address: hour 0, 2 e-mails
+    clock.t = ts(2026, 11, 22, 19)                                       # two days on: full speed, 5 an hour
+    runner(plan_cfg(), store, client, clock, smtp).run()
+    assert len(smtp.sent) >= 10                                          # caught up at full speed
+    assert store.get("account_address") == "me@gmail.com"
+    old_start = store.get("plan_started")
+    # Google locked it; the owner put a new account's address and app password in its place
+    new = SmtpWorld()
+    clock.t = ts(2026, 11, 29, 13)
+    sender = GmailSender("new.outreach@gmail.com", "abcd efgh ijkl mnop", smtp_factory=new.factory)
+    code, s = Outreach(plan_cfg(), store, client=client, sender=sender, live=True, now_fn=clock,
+                       sleep_fn=clock.sleep).run()
+    assert len(new.sent) == 2                                            # the first hour's share again, not 5 or more
+    assert store.get("plan_started") > old_start and store.get("account_address") == "new.outreach@gmail.com"
+    assert any("new Gmail address new.outreach@gmail.com (was me@gmail.com)" in n for n in s["notes"])
+    again = {m["To"] for m in new.sent} & {m["To"] for m in smtp.sent}
+    assert all(m["Subject"].startswith("Re:") for m in new.sent if m["To"] in again)   # only the follow-ups due
+    runner(plan_cfg(), OutreachStore(str(tmp_path / "dry.sqlite")), client, clock, SmtpWorld(), live=False).run()
+
+
 def test_several_gmail_accounts_each_email_their_own_share_and_keep_their_own_tab(tmp_path):
     from leadgen.outreach.engine import lead_lane
 
