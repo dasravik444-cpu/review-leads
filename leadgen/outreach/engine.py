@@ -390,16 +390,25 @@ class Outreach:
         carrying on at the old address's full speed, reads its own inbox from the start, and is not held by a pause
         of the old address. What the old address did (who got which e-mail, the Do Not Contact list) stays."""
         addr = str(getattr(self.sender, "address", "") or "").strip().lower()
-        before = self.store.get("account_address")
+        before = self.store.get("sender_address")
         if not addr or before == addr:
             return
+        if before is None and self.store.get("plan_started"):
+            # The address was not remembered before this version (29 November 2026). An account that sent fewer
+            # than 10 e-mails between 36 and 12 hours ago had stopped (das.ravik003, locked): the address it sends
+            # from now is a new sender, even if it already sent a first batch at full speed in the last 12 hours.
+            # An account that kept sending (das.ravik002: hundreds a day) just has its address remembered.
+            now = self.now()
+            idle = self.store.scalar("SELECT COUNT(*) FROM sends WHERE status='sent' AND sent_at>=? AND sent_at<?",
+                                     (now - 36 * 3600, now - 12 * 3600), 0) < 10
+            before = "its earlier address" if idle else None
         if before:
             for key in ("plan_started", "plan_sig", "imap_last_uid", "imap_uidvalidity"):
                 self.store.set(key, None)
             self.store.set("paused_until", 0)
             self.notes.append(f"new Gmail address {addr} (was {before}): its sending plan starts again from the slow "
                               "first hours")
-        self.store.set("account_address", addr)
+        self.store.set("sender_address", addr)
 
     def _plan_left(self) -> tuple[int, int] | None:
         """[outreach.email] plan: (e-mails this account may send now, the plan's e-mails in the next 24 hours); None

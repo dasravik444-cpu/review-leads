@@ -777,7 +777,7 @@ def test_a_new_gmail_address_in_an_accounts_place_starts_the_warm_up_again(tmp_p
     clock.t = ts(2026, 11, 22, 19)                                       # two days on: full speed, 5 an hour
     runner(plan_cfg(), store, client, clock, smtp).run()
     assert len(smtp.sent) >= 10                                          # caught up at full speed
-    assert store.get("account_address") == "me@gmail.com"
+    assert store.get("sender_address") == "me@gmail.com"
     old_start = store.get("plan_started")
     # Google locked it; the owner put a new account's address and app password in its place
     new = SmtpWorld()
@@ -786,11 +786,40 @@ def test_a_new_gmail_address_in_an_accounts_place_starts_the_warm_up_again(tmp_p
     code, s = Outreach(plan_cfg(), store, client=client, sender=sender, live=True, now_fn=clock,
                        sleep_fn=clock.sleep).run()
     assert len(new.sent) == 2                                            # the first hour's share again, not 5 or more
-    assert store.get("plan_started") > old_start and store.get("account_address") == "new.outreach@gmail.com"
+    assert store.get("plan_started") > old_start and store.get("sender_address") == "new.outreach@gmail.com"
     assert any("new Gmail address new.outreach@gmail.com (was me@gmail.com)" in n for n in s["notes"])
     again = {m["To"] for m in new.sent} & {m["To"] for m in smtp.sent}
     assert all(m["Subject"].startswith("Re:") for m in new.sent if m["To"] in again)   # only the follow-ups due
     runner(plan_cfg(), OutreachStore(str(tmp_path / "dry.sqlite")), client, clock, SmtpWorld(), live=False).run()
+
+
+def test_an_account_that_had_stopped_before_its_address_was_remembered_starts_the_warm_up_again(tmp_path):
+    clock = Clock(ts(2026, 11, 20, 19))
+    stores = [OutreachStore(str(tmp_path / f"o{i}.sqlite")) for i in (1, 2)]
+    for store in stores:                                     # both accounts at full speed (the version before)
+        client = sheet_with(plan_leads())[1]
+        for h in range(0, 60, 1):
+            clock.t = ts(2026, 11, 20, 19) + h * 3600
+            runner(plan_cfg(), store, client, clock, SmtpWorld()).run()
+        store.set("sender_address", None)
+    keep, stopped = stores
+    clock.t = ts(2026, 11, 29, 13)                           # account 2 sent nothing for days (Google locked it)
+    for h in range(-30, 0):                                  # account 1 kept sending every hour
+        clock.t = ts(2026, 11, 29, 13) + h * 3600
+        with keep.tx():
+            keep.conn.execute("INSERT INTO sends(email,lead_key,step,sent_at,day,status) VALUES(?,?,?,?,?,?)",
+                              (f"x{h}@y.in", "k", 1, clock.t, "2026-11-29", "sent"))
+    for h in range(-5, 0):                                   # account 2's new address: a first batch at full speed
+        with stopped.tx():
+            stopped.conn.execute("INSERT INTO sends(email,lead_key,step,sent_at,day,status) VALUES(?,?,?,?,?,?)",
+                                 (f"n{h}@y.in", "k", 1, ts(2026, 11, 29, 13) + h * 3600, "2026-11-29", "sent"))
+    clock.t = ts(2026, 11, 29, 13)
+    started = [store.get("plan_started") for store in stores]
+    for store in stores:
+        runner(plan_cfg(), store, client, clock, SmtpWorld()).run()
+    assert keep.get("plan_started") == started[0]            # account 1: carries on at full speed
+    assert stopped.get("plan_started") > started[1]          # account 2's new address: the warm-up again
+    assert keep.get("sender_address") == stopped.get("sender_address") == "me@gmail.com"
 
 
 def test_several_gmail_accounts_each_email_their_own_share_and_keep_their_own_tab(tmp_path):
@@ -965,6 +994,7 @@ def india_day(tmp_path, bounce_every: int):
     start = ts(2026, 10, 16, 0, 5)
     store.set("plan_started", start - 100 * 3600)
     store.set("plan_sig", jdump([india["plan"], india.get("plan_then") or []]))
+    store.set("sender_address", "me@gmail.com")                 # an account the robot knows, sending all along
     smtp, clock = SmtpWorld(fail=fail), Clock(start)
     for h in range(24):
         clock.t = start + h * 3600
