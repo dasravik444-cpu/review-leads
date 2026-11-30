@@ -454,15 +454,32 @@ def test_no_alarm_while_the_nights_lead_search_runs_or_just_after_it(tmp_path, m
     assert sent == []                                                             # switched off in settings.txt
 
 
-def test_a_daily_report_every_morning_and_an_e_mail_after_the_robot_was_down(tmp_path, monkeypatch):
-    now = at(IST, 2026, 12, 1, 9, 5)
-    r, settings, sent, send = owner_setup(tmp_path, monkeypatch, [now - 600])
+def test_a_daily_report_at_8_of_the_last_24_hours_and_an_e_mail_after_the_robot_was_down(tmp_path, monkeypatch):
+    now = at(IST, 2026, 12, 2, 8, 5)
+    r, settings, sent, send = owner_setup(tmp_path, monkeypatch, [now - 600, now - 900])
+    from leadgen.outreach.store import OutreachStore
+
+    one = OutreachStore(str(tmp_path / "data" / "outreach-in.sqlite"))
+    for k, (status, ago) in enumerate([("sent", 2), ("sent", 3), ("invalid", 4), ("bounced", 5), ("sent", 30)]):
+        one.conn.execute("INSERT INTO sends(email,lead_key,step,sent_at,day,status) VALUES(?,?,1,?,'d',?)",
+                         (f"x{k}@y.in", f"k{k}", now - ago * 3600, status))      # the one 30 hours ago: not counted
+    one.conn.execute("INSERT INTO threads(email,lead_key,business,stage,updated_at) VALUES('yes@cafe.in','k9','Leaf Cafe',"
+                     "'replied',0)")
+    for email, kind, ago in [("yes@cafe.in", "positive", 1), ("no@x.in", "negative", 2), ("old@x.in", "positive", 40)]:
+        one.conn.execute("INSERT INTO replies(email,lead_key,kind,received_at) VALUES(?,?,?,?)",
+                         (email, "k", kind, now - ago * 3600))
+    one.conn.commit()
     st = {"scheduler": {"started": now - 86400}, "jobs": {"emails": {"result": "ok"}}, "alerts": {}}
-    alerts = r.owner_checks(at(IST, 2026, 12, 1, 8, 50), st, settings, send)
-    assert sent == []                                                             # before 9 in the morning
+    alerts = r.owner_checks(at(IST, 2026, 12, 2, 7, 50), st, settings, send)
+    assert sent == []                                                             # before 8 in the morning
     alerts = r.owner_checks(now, st, settings, send)
     subject, body = sent[0]
-    assert subject == "daily report Tue 01 Dec: 1 e-mails in 24 hours" and "If it does not arrive one day" in body
+    # account 1: 3 sent in 24 hours (+1 setup e-mail), 2 bounced; account 2: 1 sent
+    assert subject == "last 24 hours: 4 sent, 2 delivered, 2 replies, 1 positive"
+    assert "Gmail account 1 (acc1@gmail.com): 3 sent, 1 delivered, 2 bounced, 2 replies, 1 positive" in body
+    assert "Gmail account 2 (acc2@gmail.com): 1 sent, 1 delivered, 0 bounced, 0 replies, 0 positive" in body
+    assert "Positive replies - call them today:\n  Leaf Cafe <yes@cafe.in>" in body and "old@x.in" not in body
+    assert "If it does not arrive one day" in body
     st["alerts"] = alerts
     r.owner_checks(now + 3600, st, settings, send)
     assert len(sent) == 1                                                         # once a day

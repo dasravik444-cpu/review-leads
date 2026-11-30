@@ -265,7 +265,7 @@ AR (the robot; `ar` in Termux) e-mails you at OUTREACH_NOTIFY_EMAIL in settings.
 | `[AR] Gmail account N (...) has stopped sending` | an account sent nothing for 3 hours (the night's lead search, the e-mail hunt and an update are not counted); again after 12 hours if still so |
 | `[AR] Gmail account N (...) is sending again` | after such an e-mail, when it sends again |
 | `[AR] it had stopped for a while` | AR was not running for more than 30 minutes (Android closed Termux, no power) - sent when it is back |
-| `[AR] daily report ...` | every morning at 9 (India time): e-mails, replies, leads. **No report by 10 = AR or the tablet is off**: open Termux, type `ar on` |
+| `[AR] last 24 hours: N sent, N delivered, N replies, N positive` | every morning at 8 (India time), per Gmail account, with who replied positively. **No report by 9 = AR or the tablet is off**: open Termux, type `ar on` |
 
 Switch them off with `ROBOT_ALERTS=no` / `ROBOT_DAILY_REPORT=no` in settings.txt; `ROBOT_ALERT_HOURS=2` changes the 3 hours.
 

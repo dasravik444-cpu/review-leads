@@ -425,12 +425,12 @@ def run_job(job: Job, settings: dict, should_stop=lambda: False, serving: bool =
 #   - a Gmail account has sent no e-mail for ALERT_QUIET_HOURS (the night's lead search, the e-mail hunt and an update
 #     excepted: the clock starts again when they end) - once, again after 12 hours if still so; "sending again" after;
 #   - AR was not running for more than GAP_MINUTES (Android closed Termux, the tablet was off): when it is back;
-#   - every morning at DAILY_REPORT_HOUR: what AR did in the last 24 hours. No such e-mail by 10 = AR or the tablet is
-#     down (it cannot write while it is off): open Termux and type  ar on .
+#   - every morning at DAILY_REPORT_HOUR (8): the last 24 hours - sent, delivered, replies, positive replies. No
+#     such e-mail by 9 = AR or the tablet is down (it cannot write while it is off): open Termux and type  ar on .
 # ROBOT_ALERTS=no / ROBOT_DAILY_REPORT=no in settings.txt switch them off; ROBOT_ALERT_HOURS changes the 3 hours.
 ALERT_QUIET_HOURS = 3
 GAP_MINUTES = 30
-DAILY_REPORT_HOUR = 9
+DAILY_REPORT_HOUR = 8          # the owner's time (1 December 2026)
 CHECK_EVERY_S = 15 * 60
 
 
@@ -494,6 +494,27 @@ def account_state(db: Path) -> dict:
     return out
 
 
+def day_numbers(db: Path, since: float) -> dict:
+    """One Gmail account's e-mails since `since`: sent, bounced (refused at once or bounced later), replies from people
+    and positive ones (with who wrote), read from its memory without changing it."""
+    out = {"sent": 0, "bounced": 0, "replies": 0, "positive": 0, "who": []}
+    try:
+        con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+        one = lambda sql, *a: con.execute(sql, a).fetchone()[0] or 0  # noqa: E731
+        out["sent"] = one("SELECT COUNT(*) FROM sends WHERE status='sent' AND sent_at>=?", since)
+        out["bounced"] = one("SELECT COUNT(*) FROM sends WHERE status IN ('bounced','invalid') AND sent_at>=?", since)
+        out["replies"] = one("SELECT COUNT(*) FROM replies WHERE received_at>=? AND kind IN ('positive','negative','other')",
+                             since)
+        rows = con.execute("SELECT r.email, t.business FROM replies r LEFT JOIN threads t ON t.email=r.email "
+                           "WHERE r.received_at>=? AND r.kind='positive' ORDER BY r.received_at", (since,)).fetchall()
+        con.close()
+        out["positive"] = len(rows)
+        out["who"] = [f"{biz} <{email}>" if biz else str(email) for email, biz in rows]
+    except sqlite3.Error:
+        pass
+    return out
+
+
 def owner_checks(now: float, st: dict, settings: dict, send=None) -> dict:
     """The e-mails to the owner that are due now. Returns the new "alerts" record for the status file."""
     send = send or send_alert
@@ -532,25 +553,44 @@ def owner_checks(now: float, st: dict, settings: dict, send=None) -> dict:
     local = datetime.fromtimestamp(now, INDIA)
     today = local.date().isoformat()
     if _on(settings, "ROBOT_DAILY_REPORT") and local.hour >= DAILY_REPORT_HOUR and alerts.get("daily") != today:
+        # The owner, 1 December 2026: "every day at 8 a.m. the last 24 hours: how many mails were sent, how many were
+        # delivered, how many replies, how many positive replies".
+        since = now - 86400
+        accounts = gmail_accounts(settings)
+        rows, tot = [], {"sent": 0, "bounced": 0, "replies": 0, "positive": 0}
+        positive: list[str] = []
+        for i, db in enumerate(outreach_dbs(m)[:max(len(accounts), 1)], start=1):
+            d = day_numbers(db, since)
+            for k in tot:
+                tot[k] += d[k]
+            positive += d["who"]
+            addr = account_state(db)["address"] or (accounts[i - 1][0] if i <= len(accounts) else "")
+            rows.append(f"  Gmail account {i} ({addr}): {d['sent']} sent, {max(d['sent'] - d['bounced'], 0)} "
+                        f"delivered, {d['bounced']} bounced, {d['replies']} replies, {d['positive']} positive")
+        delivered = max(tot["sent"] - tot["bounced"], 0)
+        lines = [f"AR (Aurenflow India), the last 24 hours ({fmt(since)} - {fmt(now)}, India time):", "",
+                 f"  E-mails sent:        {tot['sent']}",
+                 f"  Delivered:           {delivered}   (sent minus the ones that bounced)",
+                 f"  Bounced:             {tot['bounced']}",
+                 f"  Replies:             {tot['replies']}   (from people; automatic answers not counted)",
+                 f"  Positive replies:    {tot['positive']}", "", "Per Gmail account:"] + rows
+        if positive:
+            lines += ["", "Positive replies - call them today:"] + [f"  {w}" for w in positive[:20]]
         em = email_counts(now, m)
+        for i, until, why in (em or {}).get("paused", []):
+            lines.append(f"  Gmail account {i}: sending PAUSED until {fmt(until)} - {why}")
         leads = sum(n for _, n, *_ in lead_counts(m))
-        r = (em or {}).get("replies") or {}
-        lines = [f"AR is running (since {fmt((st.get('scheduler') or {}).get('started'))}).", ""]
-        if em:
-            lines.append(f"E-mails in the last 24 hours: {em['last24']} ({em['all']:,} in all); bounced in all: "
-                         f"{em['bounced']:,}; replies in all: interested {r.get('positive', 0)}, not interested "
-                         f"{r.get('negative', 0)}, other {r.get('other', 0)}.")
-            lines += [f"  Gmail account {i}: {d} in the last 24 hours" for i, _t, d in em["accounts"]]
-            lines += [f"  Gmail account {i}: PAUSED until {fmt(u)} - {why}" for i, u, why in em["paused"]]
-        lines.append(f"Leads found so far: {leads:,} businesses.")
+        lines += ["", f"Leads found so far: {leads:,} businesses. AR running since "
+                      f"{fmt((st.get('scheduler') or {}).get('started'))}."]
         failed = [f"  {(jobs(settings)[n]).title}: {(recs.get(n) or {}).get('result')}" for n in PRIORITY
                   if str((recs.get(n) or {}).get("result") or "").startswith("failed")]
         if failed:
-            lines += ["", "Needs a look (ar shows why):"] + failed
-        lines += ["", "This e-mail comes every morning. If it does not arrive one day, AR or the tablet is off:",
-                  "open Termux and type  ar on  (and keep the tablet plugged in)."]
-        if send(settings, f"daily report {local:%a %d %b}: {em.get('last24', 0) if em else 0} e-mails in 24 hours",
-                "\n".join(lines)):
+            lines += ["", "Needs a look (type  ar  to see why):"] + failed
+        lines += ["", f"This e-mail comes every morning at {DAILY_REPORT_HOUR}. If it does not arrive one day, AR or the "
+                      "tablet is off: open Termux and type  ar on  (and keep the tablet plugged in)."]
+        subject = (f"last 24 hours: {tot['sent']} sent, {delivered} delivered, {tot['replies']} replies, "
+                   f"{tot['positive']} positive")
+        if send(settings, subject, "\n".join(lines)):
             alerts["daily"] = today
     return alerts
 
