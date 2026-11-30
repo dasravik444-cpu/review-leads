@@ -680,6 +680,16 @@ def cmd_import(a) -> int:
             print(f"Your PDF {pdfs[-1].name} (edition {mine or '-'}) is attached to first e-mails to {m.name} and sent "
                   "in WhatsApp chats from now on.")
     lists = [str(f) for f in found("leads-*.zip") + found("leads-*.csv")]
+    if m.code == "in":
+        # India finds its own leads (the robot's lead search every night); leads-<city>.zip files are the US
+        # searches' lists from GitHub. Importing them waited for the robot's e-mail run (up to an hour, 1 December
+        # 2026) only to put US businesses in the Sheet: never for India.
+        if lists:
+            print("Lead lists " + ", ".join(Path(f).name for f in lists) + " are the US searches' lists: not for "
+                  "India (its robot finds its own leads every night), so they are left alone.")
+        if not pdfs:
+            print(f"No PDF of yours ({', '.join(m.own_pdfs)}) in " + ", ".join(map(str, folders)) + ".")
+        return 0 if pdfs else 1
     if not lists:
         print("No lead list (leads-<city>.zip or .csv) in " + ", ".join(map(str, folders)) + ". Download it first "
               "(docs/LOCAL.md, \"Lead lists from GitHub\").")

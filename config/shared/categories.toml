@@ -163,3 +163,60 @@ queries = ["laundromat", "dry cleaner"]
 match = ["laundromat", "laundry", "dry clean", "wash and fold", "wash & fold"]
 osm = ['["shop"="laundry"]', '["shop"="dry_cleaning"]']
 overture = ["laundromat", "dry_cleaning", "laundry_service"]
+
+# --- Businesses that buy ad campaigns and enquiry follow-ups (1 December 2026, India: "we can make ad campaigns for
+# small or large businesses"). Off by default; config/in/_base.toml switches them on. -----------------------------
+
+[[categories]]
+key = "education"
+label = "Coaching / Classes / School"
+enabled = false
+queries = ["coaching centre", "music school", "driving school"]
+match = ["coaching", "tuition", "tutor", "academy", "classes", "institute", "music school", "dance school",
+         "driving school", "language school", "art school", "cooking class", "preschool", "play school"]
+osm = ['["amenity"="driving_school"]', '["amenity"="music_school"]', '["amenity"="language_school"]',
+       '["amenity"="prep_school"]', '["amenity"="dancing_school"]']
+overture = ["music_school", "driving_school", "language_school", "art_school", "dance_school", "cooking_school",
+            "tutoring_center", "test_preparation", "specialty_school", "preschool", "vocational_and_technical_school",
+            "educational_services"]
+
+[[categories]]
+key = "realestate"
+label = "Real estate agent"
+enabled = false
+queries = ["real estate agent"]
+match = ["real estate", "realty", "realtor", "property", "properties", "estate agent", "builders", "developers"]
+osm = ['["office"="estate_agent"]']
+overture = ["real_estate_agent", "real_estate", "real_estate_service", "property_management", "builders"]
+
+[[categories]]
+key = "home"
+label = "Furniture / Interiors"
+enabled = false
+queries = ["furniture store", "interior designer"]
+match = ["furniture", "interior", "decor", "modular kitchen", "furnishing", "home store", "lighting", "carpet"]
+osm = ['["shop"="furniture"]', '["shop"="interior_decoration"]', '["shop"="kitchen"]', '["shop"="lighting"]']
+overture = ["furniture_store", "interior_design", "home_decor", "kitchen_and_bath", "lighting_store", "rug_store",
+            "mattress_store"]
+
+[[categories]]
+key = "fashion"
+label = "Clothing / Fashion store"
+enabled = false
+queries = ["clothing store", "bridal shop"]
+match = ["clothing", "fashion", "apparel", "boutique", "saree", "sari", "bridal", "ethnic wear", "designer wear",
+         "footwear", "shoe", "optical", "eyewear"]
+osm = ['["shop"="clothes"]', '["shop"="shoes"]', '["shop"="optician"]', '["shop"="bag"]']
+overture = ["clothing_store", "womens_clothing_store", "mens_clothing_store", "childrens_clothing_store", "bridal_shop",
+            "shoe_store", "eyewear_and_optician", "fashion_accessories_store", "leather_goods"]
+
+[[categories]]
+key = "events"
+label = "Events / Wedding / Photographer"
+enabled = false
+queries = ["banquet hall", "wedding photographer"]
+match = ["banquet", "event", "wedding", "venue", "party hall", "photograph", "studio photo", "decorator", "caterer",
+         "catering"]
+osm = ['["amenity"="events_venue"]', '["craft"="photographer"]', '["shop"="photo"]', '["craft"="caterer"]']
+overture = ["venue_and_event_space", "event_planning", "wedding_planning", "photographer", "event_photography",
+            "caterer", "party_and_event_planning", "banquet_hall"]

@@ -37,7 +37,10 @@ def test_india_city_files_premium_five_kinds_own_tabs_and_no_overlap():
     for cfg in cfgs:
         assert cfg["campaign"]["country"] == "IN" and country.active().code == "IN"
         assert cfg["campaign"]["timezone"] == "Asia/Kolkata"
-        assert {c["key"] for c in cfg.categories} == {"restaurant", "cafe", "bar", "salon", "gym"}
+        # 1 December 2026: every kind of business that buys ad campaigns too (clinics: the medical clinic robot's)
+        assert {c["key"] for c in cfg.categories} == {"restaurant", "cafe", "bar", "salon", "gym", "bakery", "hotel",
+                                                      "auto", "pets", "entertainment", "retail", "education",
+                                                      "realestate", "home", "fashion", "events"}
         sh = cfg["sheets"]
         assert (sh["leads_tab"], sh["plan_tab"], sh["report_tab"]) == ("India Leads", "", "India Daily Report")
         assert sh["require_presence"] == ["website", "instagram"]

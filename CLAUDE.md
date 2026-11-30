@@ -1,7 +1,8 @@
 # Working on this repository (read first)
 
-The owner runs this robot (Aurenflow review-QR outreach, India) on an Android device in Termux and talks to you
-from their phone. They are not a programmer: give exact commands to type, one per line, and say what each does.
+The owner runs this robot - **AR** (Aurenflow India; Aurenflow International's robot is WR) - on an Android device in
+Termux and talks to you from their phone. Every command also works with  ar  in front ( ar  alone = robot status,
+ar help  lists them; android/setup.sh writes it). They are not a programmer: give exact commands to type, one per line, and say what each does.
 
 ## One robot, two devices: the tablet and the phone
 
@@ -32,8 +33,12 @@ from their phone. They are not a programmer: give exact commands to type, one pe
 
 ## The business, as of 16 October 2026
 
-- Market India (MARKET=in): premium cafés, restaurants, bars, salons and gyms; Bengaluru first, then Kolkata,
-  Chennai, Delhi, Mumbai (config/in/fleet.toml).
+- Market India (MARKET=in): premium cafés, restaurants, bars, salons and gyms; since 1 December 2026 also every
+  kind of business that buys ad campaigns (bakeries, hotels, garages, pet services, entertainment, boutiques,
+  coaching & classes, real estate, furniture & interiors, fashion, events) - clinics and dentists stay with the
+  medical clinic robot. Bengaluru first, then Kolkata, Chennai, Delhi, Mumbai (config/in/fleet.toml).
+- We run ad campaigns too (WhatsApp, Facebook & Instagram, Google): the PDF says so at the top, every first e-mail in
+  one line ({ads}).
 - Two Gmail accounts, each up to 400 e-mails a day (800 in all, follow-ups included), by the sending plan in
   config/in/_base.toml; the bounce brakes stop a bad batch (12% of 60+), not a normal day (~9% bounces).
 - No prices anywhere a business sees them (PDF, e-mails, WhatsApp) since 15 October 2026.

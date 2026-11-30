@@ -1137,6 +1137,47 @@ def test_the_spam_test_sends_the_real_first_email_only_to_the_test_addresses_and
     assert sum("test e-mail to" in n for n in s["notes"]) == 2
 
 
+def test_india_e_mails_mention_the_ad_campaigns_and_have_words_for_the_new_kinds_of_business(tmp_path):
+    from leadgen.config import load_config
+    from leadgen.outreach.mailer import body_text
+
+    cfg = load_config("config/in/outreach.toml")
+    cfg["sheets"]["leads_tab"] = "Leads"
+    cfg["outreach"]["sender"].update(name="Ravik", phone="+91 90000 00000")      # a dummy number
+    leads = [lead(1, "Step Up Dance Academy", email="hi@stepup.in", category="Coaching / Classes / School",
+                  priority="High"),
+             lead(2, "Prime Realty", email="hi@primerealty.in", category="Real estate agent", priority="High"),
+             lead(3, "Wood & Co", email="hi@woodco.in", category="Furniture / Interiors", priority="High"),
+             lead(4, "Saree House", email="hi@sareehouse.in", category="Clothing / Fashion store", priority="High"),
+             lead(5, "Grand Banquets", email="hi@grandbanquets.in", category="Events / Wedding / Photographer",
+                  priority="High"),
+             lead(6, "Leaf Cafe", email="hi@leafcafe.in", category="Cafe", priority="High")]
+    sess, client = sheet_with(leads)
+    store = OutreachStore(str(tmp_path / "o.sqlite"))
+    store.set("slow_start", False)                                        # an account sending for weeks already
+    smtp = SmtpWorld()
+    runner(cfg, store, client, Clock(ts(2026, 12, 1, 11)), smtp, max_emails=6).run()
+    by = {m["To"]: body_text(m) for m in smtp.sent}
+    assert len(by) == 6
+    for text in by.values():                                               # every first e-mail: the ads line
+        assert "we run WhatsApp, Facebook & Instagram and Google ad campaigns" in text
+        assert "{" not in text and "₹" not in text
+    assert "trial class" in by["hi@stepup.in"] and "site visit" in by["hi@primerealty.in"]
+    assert "quote" in by["hi@woodco.in"] and "collection" in by["hi@sareehouse.in"]
+    assert "enquir" in by["hi@grandbanquets.in"] and "guests" in by["hi@leafcafe.in"]
+
+
+def test_india_searches_every_kind_of_business_that_buys_ads_but_not_clinics():
+    from leadgen.config import load_config
+
+    on = {c["key"] for c in load_config("config/in/bengaluru.toml")["categories"] if c.get("enabled", True)}
+    assert {"restaurant", "cafe", "bar", "salon", "gym", "bakery", "hotel", "education", "realestate", "home",
+            "fashion", "events", "retail", "auto", "pets", "entertainment"} <= on
+    assert not on & {"dental", "health"}                                   # the medical clinic robot's
+    us = {c["key"] for c in load_config("config/us/austin.toml")["categories"] if c.get("enabled", True)}
+    assert not us & {"education", "realestate", "home", "fashion", "events"}  # the US campaigns as before
+
+
 def test_india_first_email_has_the_international_wording_per_kind_of_business_and_its_one_brochure(tmp_path):
     from leadgen.config import load_config
     from leadgen.outreach.mailer import body_text

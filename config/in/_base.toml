@@ -57,6 +57,12 @@ exclude_chains = [
   # budget salon chains and company-run gyms
   "jawed habib", "green trends", "naturals salon", "cult fit", "cultfit", "anytime fitness", "gold's gym",
   "snap fitness", "talwalkars", "f45",
+  # the new kinds (1 December 2026): national chains
+  "tanishq", "kalyan jewellers", "malabar gold", "joyalukkas", "titan", "lenskart", "bata", "westside", "pantaloons",
+  "max fashion", "reliance trends", "lifestyle", "fabindia", "manyavar", "raymond", "zara", "h&m", "uniqlo",
+  "pepperfry", "urban ladder", "ikea", "home centre", "godrej interio", "durian", "nobroker", "magicbricks",
+  "housing.com", "square yards", "byju", "aakash", "allen career", "fiitjee", "oyo", "fabhotel", "treebo",
+  "taj ", "itc hotels", "marriott", "hyatt", "hilton", "radisson", "lemon tree", "ginger hotel",
 ]
 # Whole words (a plural counts too; "word*" matches every word starting with it).
 exclude_name_words = ["dhaba", "canteen", "mess", "tiffin", "tea stall", "chai stall", "tea point", "juice centre",
@@ -167,6 +173,8 @@ first = """{greeting}
 
 {pain} {what}
 
+{ads}
+
 {attachment_note} {cta}
 
 {sender_first}
@@ -209,8 +217,53 @@ include_landlines = true
 # it into the chat right after; docs/WHATSAPP.md).
 same_as_email = true
 
-# Your list (11 October 2026): cafés, restaurants, bars, salons and gyms (config/shared/categories.toml has them on;
-# bakeries are switched off here, the other kinds are off there).
+# Your list (11 October 2026): cafés, restaurants, bars, salons and gyms (config/shared/categories.toml has them on).
+# 1 December 2026, the owner: we run ad campaigns too (WhatsApp, Facebook & Instagram, Google), so every kind of
+# business that buys ads or follow-ups is a lead now - more leads in every city. Switched on here as well:
+# bakeries, hotels, garages, pet services, entertainment venues, boutiques/florists/jewellers, coaching & classes
+# (dance, music, driving, tuition), real estate agents, furniture & interiors, clothing & fashion stores, events &
+# wedding businesses. Clinics and dentists stay off: the medical clinic robot (clinic-growth) has them.
+# The premium filter still holds for all of them: only businesses with their own website or Instagram.
 [[categories]]
 key = "bakery"
-enabled = false
+enabled = true
+
+[[categories]]
+key = "hotel"
+enabled = true
+
+[[categories]]
+key = "auto"
+enabled = true
+
+[[categories]]
+key = "pets"
+enabled = true
+
+[[categories]]
+key = "entertainment"
+enabled = true
+
+[[categories]]
+key = "retail"
+enabled = true
+
+[[categories]]
+key = "education"
+enabled = true
+
+[[categories]]
+key = "realestate"
+enabled = true
+
+[[categories]]
+key = "home"
+enabled = true
+
+[[categories]]
+key = "fashion"
+enabled = true
+
+[[categories]]
+key = "events"
+enabled = true

@@ -159,9 +159,34 @@ main() {
     echo "(The robot command could not be set up: Ubuntu's folder was not found. Paste the setup line again.)"
   fi
 
+  # ar: the robot's name (AR = Aurenflow India; Aurenflow International's robot is  wr ). Every command above with
+  # ar in front:  ar  /  ar status ,  ar on ,  ar off ,  ar log ,  ar emails ... ,  ar update ... The plain commands
+  # keep working.
+  {
+    echo "#!$PREFIX/bin/bash"
+    echo '# ar - Aurenflow India (AR): the robot for Indian businesses. ar alone = its status.'
+    echo 'c="${1:-status}"; [ $# -gt 0 ] && shift'
+    echo 'case "$c" in'
+    echo "  status|on|off|start|stop|log|logs|run) exec \"$PREFIX/bin/robot\" \"\$c\" \"\$@\" ;;"
+    echo "  getkey|settings|check|leads|emails|import|update|move|report|robot|whatsapp) exec \"$PREFIX/bin/\$c\" \"\$@\" ;;"
+    echo '  help|-h|--help|*)'
+    echo '    echo "ar - Aurenflow India (AR), the robot for Indian businesses:"'
+    echo '    echo "  ar              how it is doing (= robot status)"'
+    echo '    echo "  ar on / ar off  switch it on / off      ar log   what it did"'
+    echo '    echo "  ar emails --test-to you@gmail.com   one test e-mail to you"'
+    echo '    echo "  ar report       e-mails per day and the replies to answer"'
+    echo '    echo "  ar whatsapp     today'"'"'s WhatsApp messages"'
+    echo '    echo "  ar import       your PDF from Download      ar update   the newest version"'
+    echo '    echo "  ar settings / ar check / ar move out / ar move in / ar getkey"'
+    echo '    [ "$c" = help ] || [ "$c" = -h ] || [ "$c" = --help ] || exit 2 ;;'
+    echo 'esac'
+  } > "$PREFIX/bin/.ar.new"
+  chmod +x "$PREFIX/bin/.ar.new"
+  mv -f "$PREFIX/bin/.ar.new" "$PREFIX/bin/ar"
+
   echo
   if [ "${1:-}" = update ]; then
-    echo "Updated."
+    echo "Updated. This robot is called AR now: type  ar  for how it is doing,  ar help  for all its commands."
   else
     echo "Done. Next: type  getkey  then  settings  then  check   (docs/LOCAL.md)"
   fi

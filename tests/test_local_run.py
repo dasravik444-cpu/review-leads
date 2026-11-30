@@ -138,6 +138,11 @@ def test_india_import_takes_the_india_pdf_only(tmp_path, monkeypatch):
     (downloads / "aurenflow-ads-india.pdf").write_bytes(pdf("India ads", edition(lr, "-in")))
     assert lr.cmd_import(a) == 0
     assert (tmp_path / "data" / "attachment-in.pdf").read_bytes() == pdf("India ads", edition(lr, "-in"))
+    # 1 December 2026: US lead lists in Download are left alone by India, which does not wait for the robot either
+    (downloads / "leads-austin.zip").write_bytes(b"PK")
+    monkeypatch.setattr(lr, "job_lock", lambda *a, **k: (_ for _ in ()).throw(AssertionError("waited")))
+    monkeypatch.setattr(lr, "leadgen", lambda *a, **k: (_ for _ in ()).throw(AssertionError("imported")))
+    assert lr.cmd_import(a) == 0
 
 
 def test_an_old_edition_of_your_pdf_is_never_sent(tmp_path, monkeypatch, capsys):

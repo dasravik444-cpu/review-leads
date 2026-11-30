@@ -302,6 +302,71 @@ GROWTH: dict[str, dict] = {
                 "own customer list, and there is nothing to install.",
         "math": "if {business} has 600 customers who are due and 5 in 100 book, that is 30 jobs",
     },
+    "education": {
+        "audience": "coaching centres and classes", "people": "students", "topic": "turning enquiries into admissions",
+        "subjects": ["enquiries at {business}", "{business}: people who asked and never joined",
+                     "a question about {business}"],
+        "pain": ["Most institutes get enquiries from ads and walk-ins every week, and many never hear back after the "
+                 "first call.",
+                 "Parents and students compare three or four places; the one that follows up politely usually gets "
+                 "the admission."],
+        "what": "We do that follow-up for you on WhatsApp and e-mail: a quick answer to every enquiry, a reminder "
+                "before a trial class, and a Google review request to happy students. There is nothing to install.",
+        "math": "if {business} gets 100 enquiries a month and 5 more in 100 join because someone followed up, that "
+                "is 5 extra admissions every month",
+    },
+    "realestate": {
+        "audience": "real estate agents", "people": "buyers", "topic": "following up every property enquiry",
+        "subjects": ["enquiries at {business}", "{business}: buyers who asked once", "a question about {business}"],
+        "pain": ["Most agents get property enquiries from portals and ads, and the ones not answered the same day "
+                 "usually go to someone else.",
+                 "Buyers ask about several properties at once; the agent who keeps in touch politely gets the site "
+                 "visit."],
+        "what": "We do that follow-up for you: a quick reply to every enquiry on WhatsApp and e-mail, a reminder "
+                "before each site visit, and a Google review request after a deal. There is nothing to install.",
+        "math": "if {business} gets 80 enquiries a month and 4 more in 100 book a visit because someone followed up, "
+                "that is 3 extra site visits every month",
+    },
+    "home": {
+        "audience": "furniture and interior businesses", "people": "customers",
+        "topic": "following up quotes and past customers",
+        "subjects": ["open quotes at {business}", "{business}: customers who asked for a quote",
+                     "a question about {business}"],
+        "pain": ["Most showrooms and studios send quotes that then go quiet, and nobody has the time to follow up "
+                 "each one.",
+                 "A customer who furnished one room is the most likely to do the next one, but rarely hears from you "
+                 "again."],
+        "what": "We do that follow-up for you: a friendly reminder on every open quote, a note to past customers "
+                "when it makes sense, and a Google review request after delivery. There is nothing to install.",
+        "math": "if {business} sends 60 quotes a month and 5 more in 100 become orders because someone followed up, "
+                "that is 3 extra orders every month",
+    },
+    "fashion": {
+        "audience": "boutiques and stores", "people": "customers", "topic": "bringing past customers back",
+        "subjects": ["past customers of {business}", "{business}: customers who bought once",
+                     "a question about {business}"],
+        "pain": ["Most boutiques have hundreds of customers who bought once, loved it, and never heard about the new "
+                 "collection.",
+                 "A new customer is expensive to win; a past one usually only needs a message when something new "
+                 "arrives."],
+        "what": "We send that message for you: a note to past customers when a new collection or a sale arrives, "
+                "and a Google review request after a purchase. It runs from your own customer list, and there is "
+                "nothing to install.",
+        "math": "if {business} has 800 past customers and 4 in 100 come back for the new collection, that is 32 "
+                "sales from people who already know you",
+    },
+    "events": {
+        "audience": "event and wedding businesses", "people": "clients", "topic": "following up every enquiry",
+        "subjects": ["enquiries at {business}", "{business}: enquiries that went quiet", "a question about {business}"],
+        "pain": ["Most venues and photographers get enquiries for dates months away, and many go quiet after the "
+                 "first call.",
+                 "Couples and families compare several options; the business that follows up kindly usually gets "
+                 "the booking."],
+        "what": "We do that follow-up for you: a quick reply to every enquiry, a reminder before the decision date, "
+                "and a Google review request after the event. There is nothing to install.",
+        "math": "if {business} gets 40 enquiries a month and 5 more in 100 book because someone followed up, that is "
+                "2 extra events every month",
+    },
     "default": {
         "audience": "local businesses", "people": "customers", "topic": "bringing past customers back",
         "subjects": ["past customers of {business}", "{business}: customers who came once",
@@ -326,7 +391,17 @@ _GROWTH_WORDS = {
     "hotel": ("hotel", "guest", "bnb", "hostel", "motel", "inn", "resort", "lodg"),
     "pets": ("pet", "vet", "groom", "kennel"),
     "auto": ("auto", "garage", "car_wash", "car", "detail", "tire"),
+    # 1 December 2026: the kinds of business that buy ad campaigns and enquiry follow-ups
+    "education": ("education", "school", "coach", "tutor", "tuition", "academy", "classes", "institute"),
+    "realestate": ("realestate", "real estate", "estate", "property", "realty"),
+    "home": ("home", "furniture", "interior", "decor"),
+    "fashion": ("fashion", "retail", "boutique", "cloth", "jewel", "florist", "shoe", "gift"),
+    "events": ("events", "event", "wedding", "banquet", "venue", "photograph"),
 }
+
+# Every first e-mail (India, 1 December 2026: "we run ad campaigns as well"): one line on the ads, after the offer.
+GROWTH_ADS = ("And if you want more new customers too, we run WhatsApp, Facebook & Instagram and Google ad campaigns "
+              "for you.")
 
 
 
@@ -348,7 +423,7 @@ def growth_group(key: str) -> str:
 PLACEHOLDERS = {"greeting", "business", "first_name", "first_name_or_team", "audience", "place", "hook", "usp", "intro",
                 "offer", "demo_link", "sender_name", "sender_first", "sender_business", "sender_phone", "sender_city",
                 "sender_address", "sender_website", "footer", "source_line", "person", "attachment_note",
-                "pain", "what", "math", "topic", "people", "cta", "cta2", "group_subject"}
+                "pain", "what", "math", "topic", "people", "cta", "cta2", "group_subject", "ads"}
 
 # The templates the rest of the code (and the config validation) refers to, in the default language.
 SUBJECTS = EN["subjects"]
@@ -443,6 +518,7 @@ def context(lead, oc: dict, lang: str = "") -> dict:
     ctx.update(people=g["people"], topic=g["topic"])
     ctx["pain"] = render(pick(g["pain"], seed + ":pain"), ctx)
     ctx["what"] = render(g["what"], ctx)
+    ctx["ads"] = GROWTH_ADS
     ctx["math"] = render(g["math"], ctx)
     ctx["cta"] = render(pick(GROWTH_CTA, seed + ":cta"), ctx)
     ctx["cta2"] = render(pick(GROWTH_CTA2, seed + ":cta2"), ctx)
