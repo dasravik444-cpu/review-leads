@@ -42,4 +42,9 @@ ar help  lists them; android/setup.sh writes it). They are not a programmer: giv
 - Two Gmail accounts, each up to 400 e-mails a day (800 in all, follow-ups included), by the sending plan in
   config/in/_base.toml; the bounce brakes stop a bad batch (12% of 60+), not a normal day (~9% bounces).
 - No prices anywhere a business sees them (PDF, e-mails, WhatsApp) since 15 October 2026.
+- AR e-mails the owner (OUTREACH_NOTIFY_EMAIL, das.ravik444) by itself (scripts/robot.py owner_checks, since 1 December
+  2026): a Gmail account that sent nothing for 3 hours (the night's lead search excepted), "it had stopped for a
+  while" after Android closed it, and a daily report at 9 AM India time (none by 10 = AR or the tablet is down).
+  ROBOT_ALERTS / ROBOT_DAILY_REPORT = no switch them off, ROBOT_ALERT_HOURS changes the 3 hours.
+- The PDF goes with every first e-mail and WhatsApp chat (never with follow-ups): the owner's rule.
 - WhatsApp is sent by hand from the device (`whatsapp`, 7 AM - 9 PM); missed days pile up (up to 7 days' worth).

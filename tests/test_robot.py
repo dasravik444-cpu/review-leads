@@ -394,3 +394,100 @@ def test_status_shows_the_sending_plan_and_each_gmail_account(tmp_path, monkeypa
     assert "Sending plan: hour 7, block 2" in text                 # account 1's plan as before
     assert ("Gmail account 2: 2 sent today, 2 in the last 24 hours; slow start for a new account: day 3, about 50 "
             "e-mails in the next 24 hours (400 a day from day 7)") in text
+
+
+# ------------------------------------------------------------------ e-mails to the owner (1 December 2026)
+def owner_setup(tmp_path, monkeypatch, last_sent: list[float]):
+    monkeypatch.setenv("MARKET", "in")
+    r = robot(tmp_path, monkeypatch)
+    from leadgen.outreach.store import OutreachStore
+
+    (tmp_path / "data").mkdir()
+    for i, last in enumerate(last_sent, start=1):
+        store = OutreachStore(str(tmp_path / "data" / ("outreach-in.sqlite" if i == 1 else f"outreach-in-{i}.sqlite")))
+        store.conn.execute("INSERT INTO sends(email,lead_key,step,sent_at,day,status) VALUES('a@b.in','k',1,?,'d','sent')",
+                           (last,))
+        store.set("sender_address", f"acc{i}@gmail.com")
+        store.conn.commit()
+    settings = {"MARKET": "in", "OUTREACH_NOTIFY_EMAIL": "owner@gmail.com"}
+    for i in range(1, len(last_sent) + 1):
+        sfx = "" if i == 1 else f"_{i}"
+        settings[f"OUTREACH_GMAIL_ADDRESS{sfx}"], settings[f"OUTREACH_GMAIL_APP_PASSWORD{sfx}"] = f"acc{i}@gmail.com", "pw"
+    monkeypatch.setattr(r, "email_settings", lambda *_: {"enabled": True})
+    sent = []
+    return r, settings, sent, (lambda _s, subject, body: sent.append((subject, body)) or True)
+
+
+def test_the_owner_gets_an_e_mail_when_a_gmail_account_stops_sending_and_when_it_sends_again(tmp_path, monkeypatch):
+    now = at(IST, 2026, 12, 1, 15, 0)
+    r, settings, sent, send = owner_setup(tmp_path, monkeypatch, [now - 600, now - 4 * 3600])
+    st = {"scheduler": {"started": now - 2 * 86400}, "jobs": {"leads": {"last_finished": now - 10 * 3600}},
+          "alerts": {"daily": "2026-12-01"}}
+    alerts = r.owner_checks(now, st, settings, send)
+    assert [s for s, _ in sent] == ["Gmail account 2 (acc2@gmail.com) has stopped sending"]   # account 1 is fine
+    assert "no e-mail since Tue 01 Dec 11:00" in sent[0][1] and "ar check" in sent[0][1]
+    st["alerts"] = alerts
+    assert r.owner_checks(now + 900, st, settings, send) == alerts and len(sent) == 1   # once, not every 15 minutes
+    # it sends again: one e-mail more, and the alert is over
+    from leadgen.outreach.store import OutreachStore
+    two = OutreachStore(str(tmp_path / "data" / "outreach-in-2.sqlite"))
+    two.conn.execute("INSERT INTO sends(email,lead_key,step,sent_at,day,status) VALUES('c@d.in','k2',1,?,'d','sent')",
+                     (now + 1200,))
+    two.conn.commit()
+    alerts = r.owner_checks(now + 1800, st, settings, send)
+    assert sent[-1][0] == "Gmail account 2 (acc2@gmail.com) is sending again" and "quiet:2" not in alerts
+
+
+def test_no_alarm_while_the_nights_lead_search_runs_or_just_after_it(tmp_path, monkeypatch):
+    now = at(IST, 2026, 12, 1, 4, 30)
+    r, settings, sent, send = owner_setup(tmp_path, monkeypatch, [now - 4 * 3600])
+    st = {"scheduler": {"started": now - 2 * 86400}, "jobs": {}, "alerts": {"daily": "2026-12-01"},
+          "running": {"job": "leads", "since": now - 3.4 * 3600}}
+    r.owner_checks(now, st, settings, send)
+    st["running"], st["jobs"] = None, {"leads": {"last_finished": now - 1800}}   # the search ended half an hour ago
+    r.owner_checks(now, st, settings, send)
+    st["jobs"]["leads"]["last_finished"] = now - 3.5 * 3600                       # ... 3.5 hours ago: really quiet
+    r.owner_checks(now, st, settings, send)
+    assert [s for s, _ in sent] == ["Gmail account 1 (acc1@gmail.com) has stopped sending"]
+    sent.clear()
+    r.owner_checks(now, {**st, "alerts": {"daily": "2026-12-01"}}, {**settings, "ROBOT_ALERTS": "no"}, send)
+    assert sent == []                                                             # switched off in settings.txt
+
+
+def test_a_daily_report_every_morning_and_an_e_mail_after_the_robot_was_down(tmp_path, monkeypatch):
+    now = at(IST, 2026, 12, 1, 9, 5)
+    r, settings, sent, send = owner_setup(tmp_path, monkeypatch, [now - 600])
+    st = {"scheduler": {"started": now - 86400}, "jobs": {"emails": {"result": "ok"}}, "alerts": {}}
+    alerts = r.owner_checks(at(IST, 2026, 12, 1, 8, 50), st, settings, send)
+    assert sent == []                                                             # before 9 in the morning
+    alerts = r.owner_checks(now, st, settings, send)
+    subject, body = sent[0]
+    assert subject == "daily report Tue 01 Dec: 1 e-mails in 24 hours" and "If it does not arrive one day" in body
+    st["alerts"] = alerts
+    r.owner_checks(now + 3600, st, settings, send)
+    assert len(sent) == 1                                                         # once a day
+    r.report_gap(now - 5 * 3600, now, settings, send)
+    assert sent[-1][0] == "it had stopped for a while" and "Autostart ON" in sent[-1][1]
+
+
+def test_send_alert_uses_the_next_gmail_account_when_the_first_cannot(tmp_path, monkeypatch):
+    r = robot(tmp_path, monkeypatch)
+    from leadgen.outreach.mailer import SendResult
+
+    tried = []
+
+    class Fake:
+        def __init__(self, addr, pw):
+            self.addr = addr
+
+        def send(self, msg):
+            tried.append((self.addr, msg["To"], msg["Subject"]))
+            return SendResult("auth" if self.addr == "one@gmail.com" else "sent")
+
+        def close(self):
+            pass
+    s = {"OUTREACH_GMAIL_ADDRESS": "one@gmail.com", "OUTREACH_GMAIL_APP_PASSWORD": "x",
+         "OUTREACH_GMAIL_ADDRESS_2": "two@gmail.com", "OUTREACH_GMAIL_APP_PASSWORD_2": "y"}
+    assert r.send_alert(s, "test", "body", sender_factory=Fake)
+    assert tried == [("one@gmail.com", "one@gmail.com", "[AR] test"), ("two@gmail.com", "one@gmail.com", "[AR] test")]
+    assert not r.send_alert({}, "test", "body", sender_factory=Fake)               # no Gmail set up: nothing

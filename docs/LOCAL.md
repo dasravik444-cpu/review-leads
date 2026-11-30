@@ -255,3 +255,17 @@ Make a second task the same way for `run_leads.bat` at a time the computer is on
   `bash run_leads.sh`, `bash run_emails.sh`.
 - An always-on free alternative to your own computer is Oracle Cloud's "Always Free" virtual machine (it asks for
   a card to check who you are). The same commands work there.
+
+## E-mails from AR to you (since 1 December 2026)
+
+AR (the robot; `ar` in Termux) e-mails you at OUTREACH_NOTIFY_EMAIL in settings.txt (else its first Gmail account):
+
+| E-mail | When |
+|---|---|
+| `[AR] Gmail account N (...) has stopped sending` | an account sent nothing for 3 hours (the night's lead search, the e-mail hunt and an update are not counted); again after 12 hours if still so |
+| `[AR] Gmail account N (...) is sending again` | after such an e-mail, when it sends again |
+| `[AR] it had stopped for a while` | AR was not running for more than 30 minutes (Android closed Termux, no power) - sent when it is back |
+| `[AR] daily report ...` | every morning at 9 (India time): e-mails, replies, leads. **No report by 10 = AR or the tablet is off**: open Termux, type `ar on` |
+
+Switch them off with `ROBOT_ALERTS=no` / `ROBOT_DAILY_REPORT=no` in settings.txt; `ROBOT_ALERT_HOURS=2` changes the 3 hours.
+

@@ -419,6 +419,157 @@ def run_job(job: Job, settings: dict, should_stop=lambda: False, serving: bool =
     return updated
 
 
+# ------------------------------------------------------------------ e-mails to the owner (1 December 2026)
+# The owner: "make sure we get a notification when the outreach system has stopped working - a network error, Termux
+# closed, the session closed". Three e-mails to OUTREACH_NOTIFY_EMAIL (else the first Gmail account), sent by AR:
+#   - a Gmail account has sent no e-mail for ALERT_QUIET_HOURS (the night's lead search, the e-mail hunt and an update
+#     excepted: the clock starts again when they end) - once, again after 12 hours if still so; "sending again" after;
+#   - AR was not running for more than GAP_MINUTES (Android closed Termux, the tablet was off): when it is back;
+#   - every morning at DAILY_REPORT_HOUR: what AR did in the last 24 hours. No such e-mail by 10 = AR or the tablet is
+#     down (it cannot write while it is off): open Termux and type  ar on .
+# ROBOT_ALERTS=no / ROBOT_DAILY_REPORT=no in settings.txt switch them off; ROBOT_ALERT_HOURS changes the 3 hours.
+ALERT_QUIET_HOURS = 3
+GAP_MINUTES = 30
+DAILY_REPORT_HOUR = 9
+CHECK_EVERY_S = 15 * 60
+
+
+def _on(settings: dict, key: str) -> bool:
+    return str(settings.get(key, "yes")).strip().lower() not in ("no", "off", "false", "0")
+
+
+def gmail_accounts(settings: dict) -> list[tuple[str, str]]:
+    out = []
+    for suffix in ("", "_2", "_3"):
+        addr = settings.get(f"OUTREACH_GMAIL_ADDRESS{suffix}", "").strip()
+        pw = settings.get(f"OUTREACH_GMAIL_APP_PASSWORD{suffix}", "").strip()
+        if addr and pw:
+            out.append((addr, pw))
+    return out
+
+
+def send_alert(settings: dict, subject: str, body: str, sender_factory=None) -> bool:
+    """A short e-mail to the owner from the first Gmail account that can send it. Never raises."""
+    accounts = gmail_accounts(settings)
+    if not accounts:
+        return False
+    from email.message import EmailMessage
+
+    from leadgen.outreach.mailer import GmailSender
+
+    to = settings.get("OUTREACH_NOTIFY_EMAIL", "").strip() or accounts[0][0]
+    for addr, pw in accounts:
+        msg = EmailMessage()
+        msg["From"] = f"AR robot (Aurenflow India) <{addr}>"
+        msg["To"] = to
+        msg["Subject"] = f"[AR] {subject}"
+        msg.set_content(body + "\n\n-- AR, the Aurenflow India robot on your tablet (ar help: its commands)\n")
+        try:
+            sender = (sender_factory or GmailSender)(addr, pw)
+            ok = sender.send(msg).ok
+            sender.close()
+        except Exception:  # noqa: BLE001 - an alert must never stop the robot
+            ok = False
+        if ok:
+            log(f"e-mail to {to}: {subject}")
+            return True
+    log(f"could not e-mail the owner: {subject}")
+    return False
+
+
+def account_state(db: Path) -> dict:
+    """A Gmail account's last e-mail sent, its address and its pause, read from its memory without changing it."""
+    out = {"last": 0.0, "address": "", "paused_until": 0.0, "reason": ""}
+    try:
+        con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+        out["last"] = float(con.execute("SELECT MAX(sent_at) FROM sends WHERE status='sent'").fetchone()[0] or 0)
+        meta = dict(con.execute("SELECT key, value FROM meta WHERE key IN "
+                                "('sender_address','paused_until','pause_reason')").fetchall())
+        con.close()
+        out["address"] = str(json.loads(meta.get("sender_address") or '""') or "")
+        out["paused_until"] = float(json.loads(meta.get("paused_until") or "0") or 0)
+        out["reason"] = str(json.loads(meta.get("pause_reason") or '""') or "")
+    except (sqlite3.Error, ValueError, TypeError):
+        pass
+    return out
+
+
+def owner_checks(now: float, st: dict, settings: dict, send=None) -> dict:
+    """The e-mails to the owner that are due now. Returns the new "alerts" record for the status file."""
+    send = send or send_alert
+    alerts = dict(st.get("alerts") or {})
+    m = market(settings)
+    recs = st.get("jobs") or {}
+    if _on(settings, "ROBOT_ALERTS") and m.code == "in" and switched_on(jobs(settings)["emails"], settings) \
+            and email_settings(m).get("enabled", True) is not False:
+        hours = float(settings.get("ROBOT_ALERT_HOURS") or ALERT_QUIET_HOURS)
+        busy = (st.get("running") or {}).get("job") in ("leads", "hunt", "update")
+        others_end = max([float((recs.get(n) or {}).get("last_finished") or 0) for n in ("leads", "hunt", "update")]
+                         + [float((st.get("scheduler") or {}).get("started") or 0)])
+        n_accounts = len(gmail_accounts(settings))
+        for i, db in enumerate(outreach_dbs(m)[:n_accounts], start=1):
+            a, key = account_state(db), f"quiet:{i}"
+            who = f"Gmail account {i}" + (f" ({a['address']})" if a["address"] else "")
+            if not busy and now - max(a["last"], others_end) > hours * 3600:
+                if now - float((alerts.get(key) or {}).get("at") or 0) < 12 * 3600:
+                    continue
+                why = (f"The robot paused it until {fmt(a['paused_until'])}: {a['reason']}.\n"
+                       if a["paused_until"] > now else "")
+                last_run = (recs.get("emails") or {}).get("result") or "-"
+                body = (f"{who} has sent no e-mail since {fmt(a['last']) if a['last'] else 'it started'} "
+                        f"(more than {hours:g} hours).\n{why}"
+                        f"The last e-mail run (E-mails job): {last_run}.\n"
+                        "AR itself is running (it sent you this).\n\n"
+                        "On the tablet, in Termux:\n"
+                        "  ar          how it is doing, and why a job failed\n"
+                        "  ar log      what it did\n"
+                        "  ar check    tests the Gmail logins (a refused login: a new app password in  ar settings )")
+                if send(settings, f"{who} has stopped sending", body):
+                    alerts[key] = {"at": now, "last": a["last"]}
+            elif key in alerts and a["last"] > float(alerts[key].get("last") or 0):
+                send(settings, f"{who} is sending again", f"{who} sent an e-mail at {fmt(a['last'])}: all normal again.")
+                alerts.pop(key, None)
+    local = datetime.fromtimestamp(now, INDIA)
+    today = local.date().isoformat()
+    if _on(settings, "ROBOT_DAILY_REPORT") and local.hour >= DAILY_REPORT_HOUR and alerts.get("daily") != today:
+        em = email_counts(now, m)
+        leads = sum(n for _, n, *_ in lead_counts(m))
+        r = (em or {}).get("replies") or {}
+        lines = [f"AR is running (since {fmt((st.get('scheduler') or {}).get('started'))}).", ""]
+        if em:
+            lines.append(f"E-mails in the last 24 hours: {em['last24']} ({em['all']:,} in all); bounced in all: "
+                         f"{em['bounced']:,}; replies in all: interested {r.get('positive', 0)}, not interested "
+                         f"{r.get('negative', 0)}, other {r.get('other', 0)}.")
+            lines += [f"  Gmail account {i}: {d} in the last 24 hours" for i, _t, d in em["accounts"]]
+            lines += [f"  Gmail account {i}: PAUSED until {fmt(u)} - {why}" for i, u, why in em["paused"]]
+        lines.append(f"Leads found so far: {leads:,} businesses.")
+        failed = [f"  {(jobs(settings)[n]).title}: {(recs.get(n) or {}).get('result')}" for n in PRIORITY
+                  if str((recs.get(n) or {}).get("result") or "").startswith("failed")]
+        if failed:
+            lines += ["", "Needs a look (ar shows why):"] + failed
+        lines += ["", "This e-mail comes every morning. If it does not arrive one day, AR or the tablet is off:",
+                  "open Termux and type  ar on  (and keep the tablet plugged in)."]
+        if send(settings, f"daily report {local:%a %d %b}: {em.get('last24', 0) if em else 0} e-mails in 24 hours",
+                "\n".join(lines)):
+            alerts["daily"] = today
+    return alerts
+
+
+def report_gap(since: float, until: float, settings: dict, send=None) -> None:
+    """AR was not running from `since` to `until` (no clean  robot off ): tell the owner, now that it is back."""
+    hours = (until - since) / 3600
+    log(f"was not running from {fmt(since)} to {fmt(until)} ({hours:.1f} h) - missed jobs run now")
+    if not _on(settings, "ROBOT_ALERTS"):
+        return
+    body = (f"AR was not running from {fmt(since)} to {fmt(until)} (about {max(hours, 0.5):.1f} hours): no e-mails "
+            "and no lead search in that time. It has started again by itself and catches up now.\n\n"
+            "This happens when Android closes Termux or the tablet was off or without power. To keep it running:\n"
+            "  Settings > Apps > Termux (and Termux:API, Termux:Boot): Autostart ON, Battery saver: No restrictions\n"
+            "  lock Termux in the recent-apps screen, keep the tablet plugged in, and never tap Exit in the\n"
+            "  Termux notification.")
+    (send or send_alert)(settings, "it had stopped for a while", body)
+
+
 # ------------------------------------------------------------------ the scheduler
 def serve() -> int:
     DATA.mkdir(parents=True, exist_ok=True)
@@ -437,14 +588,25 @@ def serve() -> int:
         signal.signal(sig, lambda *_: stopping.append(1))
     should_stop = lambda: bool(stopping) or STOP.exists()  # noqa: E731
     version = git("rev-parse", "--short", "HEAD").stdout.strip()
+    last_beat = float((load_status().get("scheduler") or {}).get("heartbeat") or 0)   # 0: it was switched off cleanly
     update_status(lambda st: st.update(scheduler={"pid": os.getpid(), "started": time.time(), "heartbeat": time.time(),
                                                   "version": version}, running=None))
     log(f"robot started (version {version})")
     prune_logs()
+    if last_beat and time.time() - last_beat > GAP_MINUTES * 60:
+        report_gap(last_beat, time.time(), read_settings())
+    checked = 0.0
     try:
         while not should_stop():
             st = update_status(beat)
             settings = read_settings()
+            if time.time() - checked >= CHECK_EVERY_S:      # the e-mails to the owner: every 15 minutes
+                checked = time.time()
+                try:
+                    alerts = owner_checks(checked, st, settings)
+                    st = update_status(lambda s: s.update(alerts=alerts))
+                except Exception as exc:  # noqa: BLE001 - a check must never stop the robot
+                    log(f"owner check failed: {type(exc).__name__}: {exc}")
             job = pick_due(time.time(), st, settings)
             if job is not None and run_job(job, settings, should_stop, serving=True):
                 log("starting the new version")

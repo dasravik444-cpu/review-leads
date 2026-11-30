@@ -1156,9 +1156,13 @@ def test_india_e_mails_mention_the_ad_campaigns_and_have_words_for_the_new_kinds
     store = OutreachStore(str(tmp_path / "o.sqlite"))
     store.set("slow_start", False)                                        # an account sending for weeks already
     smtp = SmtpWorld()
-    runner(cfg, store, client, Clock(ts(2026, 12, 1, 11)), smtp, max_emails=6).run()
+    pdf = tmp_path / "pitch-in.pdf"
+    pdf.write_bytes(b"%PDF-1.4 india")
+    runner(cfg, store, client, Clock(ts(2026, 12, 1, 11)), smtp, max_emails=6, attach=[str(pdf)]).run()
     by = {m["To"]: body_text(m) for m in smtp.sent}
     assert len(by) == 6
+    # the owner, 1 December 2026: the PDF on EVERY outreach e-mail except the follow-ups
+    assert all([a.get_filename() for a in m.iter_attachments()] == ["Aurenflow-overview.pdf"] for m in smtp.sent)
     for text in by.values():                                               # every first e-mail: the ads line
         assert "we run WhatsApp, Facebook & Instagram and Google ad campaigns" in text
         assert "{" not in text and "₹" not in text
