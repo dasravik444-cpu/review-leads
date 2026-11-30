@@ -105,11 +105,15 @@ def test_the_india_brochure_shows_every_service_as_a_picture_without_prices_and_
     for s in d["services"] + d["steps"]:
         assert s["art"] in b.ART, s["art"]                                  # a drawing for every service and step
     text = html.replace("&amp;", "&").replace("&#x27;", "'")
-    for what in ("Grow your Google reviews", "Need a website? We build that too.", "Need online ads? We run them too.",
-                 "Google Ads, Meta (Facebook & Instagram)", "Let's talk for 5 minutes.", "das.ravik002@gmail.com"):
+    for what in ("Grow your Google reviews", "Need a website? We build that too.", "Let's talk for 5 minutes.",
+                 "das.ravik002@gmail.com", "We run your ad campaigns", "WhatsApp ads", "Facebook & Instagram ads",
+                 "Google Ads", "Other online ads"):
         assert text.count(what) >= 1, what
     assert "15 minutes" not in text and "das.ravik004" not in text          # the owner's changes of 28 November 2026
-    assert html.count('class="tile wide"') == 2 and 'class="wides"' in html  # website and ads banners side by side
+    one, two = text.split('<section class="page">')[1:3]
+    # 30 November 2026: the ad campaigns at the top of page 1 (before the services), the website on page 2
+    assert one.index('class="adsband"') < one.index("What we do for you") and "Need a website" not in one
+    assert 'class="siteband"' in two and "Need a website? We build that too." in two
     assert "+91" not in visible(html)                                        # the public copy: no number
     mine = b.build_html({**d, "phone": "+91 90000 00000"})
     assert mine.count("+91 90000 00000") == 2                                # your copy: on both pages

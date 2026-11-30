@@ -2,9 +2,9 @@
   "_comment": "The India overview PDF (marketing/pitch-in.pdf). Change the words here, then: python marketing/build_brochure.py. Your phone is NOT kept here (this repository is public): it is added only to your own copy, built with --phone.",
   "brand": "Aurenflow",
   "tagline": "Customer growth for local businesses",
-  "edition": "IN-2026-11-28",
+  "edition": "IN-2026-11-30",
   "headline": "Bring old customers back. Win new ones.",
-  "subline": "We bring past customers back, keep your regulars coming, grow your Google reviews and get you seen by more people. The result: more sales.",
+  "subline": "We run your online ads, bring past customers back, keep your regulars coming and grow your Google reviews. The result: more sales.",
   "services": [
     {
       "art": "sales",
@@ -35,18 +35,6 @@
       "art": "payment",
       "title": "Missed-payment reminders",
       "text": "Polite, private and always on time."
-    },
-    {
-      "art": "website",
-      "wide": true,
-      "title": "Need a website? We build that too.",
-      "text": "A fast, good-looking site that turns visitors into bookings, set up and looked after for you."
-    },
-    {
-      "art": "ads",
-      "wide": true,
-      "title": "Need online ads? We run them too.",
-      "text": "Google Ads, Meta (Facebook & Instagram) and other online ad campaigns, run for you if you need them."
     }
   ],
   "steps": [
@@ -113,5 +101,28 @@
   "cta_title": "Let's talk for 5 minutes.",
   "cta_text": "We'll look at your customers together and show you the first messages we'd send. No obligation.",
   "contact_fallback": "Simply reply to our e-mail",
-  "email": "das.ravik002@gmail.com"
+  "email": "das.ravik002@gmail.com",
+  "ads_band": {
+    "art": "campaign",
+    "kicker": "We run your ad campaigns",
+    "title": "Ads that bring new customers to your door.",
+    "text": "WhatsApp, Facebook & Instagram, Google or any other online ads: planned, run and watched for you, whatever suits your business.",
+    "chips": [
+      "WhatsApp ads",
+      "Facebook & Instagram ads",
+      "Google Ads",
+      "Other online ads"
+    ]
+  },
+  "website_band": {
+    "art": "site",
+    "kicker": "Websites",
+    "title": "Need a website? We build that too.",
+    "text": "A fast, good-looking site that turns visitors into bookings, set up and looked after for you.",
+    "chips": [
+      "Works on every phone",
+      "Booking & WhatsApp buttons",
+      "Looked after for you"
+    ]
+  }
 }

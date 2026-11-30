@@ -134,6 +134,10 @@ def test_india_import_takes_the_india_pdf_only(tmp_path, monkeypatch):
     (downloads / "aurenflow.india.pdf").write_bytes(pdf("India new", edition(lr, "-in")))
     assert lr.cmd_import(a) == 0
     assert (tmp_path / "data" / "attachment-in.pdf").read_bytes() == pdf("India new", edition(lr, "-in"))
+    # 30 November 2026: the ads edition is called aurenflow-ads-india.pdf
+    (downloads / "aurenflow-ads-india.pdf").write_bytes(pdf("India ads", edition(lr, "-in")))
+    assert lr.cmd_import(a) == 0
+    assert (tmp_path / "data" / "attachment-in.pdf").read_bytes() == pdf("India ads", edition(lr, "-in"))
 
 
 def test_an_old_edition_of_your_pdf_is_never_sent(tmp_path, monkeypatch, capsys):

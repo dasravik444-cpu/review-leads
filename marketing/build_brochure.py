@@ -4,7 +4,7 @@ two pages, US Letter. The same design as Aurenflow International's brochure (its
 
     python marketing/build_brochure.py                       # -> marketing/pitch-in.pdf (no phone in it)
     python marketing/build_brochure.py --png                 # also page images, to check the layout
-    python marketing/build_brochure.py --phone "+91 ..." --email you@x.com --out ~/aurenflow.india.pdf
+    python marketing/build_brochure.py --phone "+91 ..." --email you@x.com --out ~/aurenflow-ads-india.pdf
                                                              # your own copy with your contact details (never uploaded)
 
 The look follows financial-services brochures: a serif headline face (Playfair Display) with a clean sans body
@@ -180,6 +180,38 @@ ART = {
         f'<rect x="92" y="82" width="22" height="8" rx="4" fill="{GOLD}"/>'
         f'<path d="M122 84 L122 104 L127 99 L132 108 L136 106 L131 97 L138 96z" fill="{NAVY}" stroke="#fff" '
         f'stroke-width="1.6"/>'),
+    # The ad campaigns banner at the top (30 November 2026): a search-ad bar, a chat ad, an ad post on a phone, results up.
+    "campaign": lambda: svg(
+        f'<rect x="8" y="16" width="92" height="20" rx="10" fill="#fff" stroke="{NAVY}" stroke-width="2"/>'
+        f'<circle cx="20" cy="26" r="4.2" fill="none" stroke="{NAVY}" stroke-width="2"/><path d="M23 29 L26 32" '
+        f'stroke="{NAVY}" stroke-width="2"/><rect x="32" y="23" width="30" height="5" rx="2.5" fill="{SKY}"/>'
+        f'<rect x="68" y="21" width="24" height="10" rx="5" fill="{GOLD}"/>'
+        f'<text x="80" y="29" font-family="BSans" font-weight="700" font-size="7" fill="#fff" text-anchor="middle">Ad</text>'
+        f'<path d="M12 50 h52 a8 8 0 0 1 8 8 v14 a8 8 0 0 1 -8 8 h-38 l-10 8 v-8 h-4 a8 8 0 0 1 -8 -8 v-14 a8 8 0 0 1 8 -8z" '
+        f'fill="{GOLD_XL}" stroke="{GOLD}" stroke-width="2"/>'
+        f'<rect x="16" y="58" width="40" height="5" rx="2.5" fill="{GOLD}"/><rect x="16" y="67" width="28" height="4" '
+        f'rx="2" fill="{GOLD_L}"/>'
+        f'<rect x="98" y="30" width="46" height="80" rx="9" fill="{NAVY}"/><rect x="102" y="38" width="38" height="64" '
+        f'rx="4" fill="#fff"/><rect x="106" y="43" width="30" height="22" rx="3" fill="{SKY}"/>'
+        f'<path d="M108 63 L116 54 L122 60 L127 56 L134 63z" fill="{SKY_D}"/><circle cx="129" cy="49" r="3" fill="{GOLD}"/>'
+        f'<rect x="106" y="70" width="22" height="4" rx="2" fill="{NAVY}"/><rect x="106" y="78" width="30" height="3" rx="1.5" '
+        f'fill="{SKY}"/><rect x="106" y="88" width="20" height="8" rx="4" fill="{GOLD}"/>'
+        f'<path d="M30 108 L54 94 L66 100 L88 84" fill="none" stroke="{GOLD}" stroke-width="3"/>'
+        f'<path d="M80 83 L89 83 L88 92" fill="none" stroke="{GOLD}" stroke-width="3"/>', w=160, h=120),
+    # The website banner on page 2 (30 November 2026): a laptop with a booking page and the same site on a phone.
+    "site": lambda: svg(
+        f'<rect x="14" y="22" width="104" height="66" rx="6" fill="#fff" stroke="{NAVY}" stroke-width="2.4"/>'
+        f'<path d="M6 92 h120 l-6 8 h-108z" fill="{NAVY}"/>'
+        f'<rect x="22" y="30" width="88" height="8" rx="2" fill="{NAVY2}"/><circle cx="27" cy="34" r="1.6" fill="{GOLD}"/>'
+        f'<rect x="22" y="44" width="46" height="30" rx="3" fill="{SKY}"/>'
+        f'<path d="M24 72 L38 58 L47 66 L54 61 L66 72z" fill="{SKY_D}"/>'
+        f'<rect x="74" y="46" width="34" height="5" rx="2.5" fill="{NAVY}"/><rect x="74" y="55" width="28" height="3.5" '
+        f'rx="1.7" fill="{SKY}"/><rect x="74" y="62" width="32" height="3.5" rx="1.7" fill="{SKY}"/>'
+        f'<rect x="74" y="70" width="26" height="9" rx="4.5" fill="{GOLD}"/>'
+        f'<rect x="114" y="44" width="34" height="58" rx="7" fill="{NAVY}"/><rect x="117" y="50" width="28" height="46" '
+        f'rx="3" fill="#fff"/><rect x="120" y="54" width="22" height="14" rx="2" fill="{SKY}"/>'
+        f'<rect x="120" y="72" width="16" height="3" rx="1.5" fill="{NAVY}"/><rect x="120" y="85" width="22" height="7" '
+        f'rx="3.5" fill="{GOLD}"/>', w=160, h=120),
     "talk": lambda: svg(
         person(62, 66, NAVY, 1.0) + person(114, 66, GOLD, 1.0, hair="#6B4A32")
         + f'<rect x="36" y="16" width="50" height="30" rx="10" fill="#fff" stroke="{NAVY}" stroke-width="2"/>'
@@ -255,13 +287,13 @@ h1 {{ font-family: BSerif; font-weight: 500; font-size: 39pt; line-height: 1.07;
       color: {INK}; margin-top: 0.34in; max-width: 6.9in; }}
 h1 em {{ font-style: italic; font-weight: 400; color: {GOLD}; }}
 .sub {{ font-size: 12.2pt; color: {GREY}; margin-top: 14px; max-width: 6.4in; line-height: 1.5; }}
-.label {{ display: flex; align-items: center; gap: 12px; margin: 0.34in 0 14px; font-size: 8pt; letter-spacing: 2.6px;
+.label {{ display: flex; align-items: center; gap: 12px; margin: 0.26in 0 12px; font-size: 8pt; letter-spacing: 2.6px;
           text-transform: uppercase; color: {GOLD}; font-weight: 700; }}
 .label::after {{ content: ""; flex: 1; height: 1px; background: {LINE}; }}
 .grid {{ display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 22px; row-gap: 18px; }}
-.tile .art {{ background: {IVORY}; border-radius: 16px; height: 1.14in; display: flex; align-items: center;
+.tile .art {{ background: {IVORY}; border-radius: 16px; height: 1.0in; display: flex; align-items: center;
               justify-content: center; }}
-.tile .art svg {{ height: 1.05in; width: auto; }}
+.tile .art svg {{ height: 0.94in; width: auto; }}
 .tile b {{ display: block; font-family: BSerif; font-weight: 600; font-size: 14.2pt; line-height: 1.2; color: {NAVY};
            margin-top: 11px; }}
 .tile p {{ color: {GREY}; font-size: 10pt; margin-top: 4px; line-height: 1.4; }}
@@ -271,6 +303,27 @@ h1 em {{ font-style: italic; font-weight: 400; color: {GOLD}; }}
 .tile.wide .art svg {{ height: 0.98in; }}
 .tile.wide b {{ color: #fff; margin-top: 0; font-size: 15.5pt; }}
 .tile.wide p {{ color: #C9D3E2; font-size: 10.4pt; }}
+.adsband {{ margin-top: 0.24in; background: {NAVY}; border-radius: 18px; padding: 12px 22px 12px 12px; display: grid;
+            grid-template-columns: 1.95in 1fr; gap: 20px; align-items: center; color: #fff; }}
+.adsband .art, .siteband .art {{ background: {IVORY}; border-radius: 14px; height: 1.22in; display: flex;
+                                 align-items: center; justify-content: center; }}
+.adsband .art svg, .siteband .art svg {{ height: 1.14in; width: auto; }}
+.kick {{ font-size: 7.6pt; letter-spacing: 2.4px; text-transform: uppercase; color: {GOLD_L}; font-weight: 700; }}
+.adsband b, .siteband b {{ display: block; font-family: BSerif; font-weight: 600; font-size: 17pt; line-height: 1.15;
+                           margin-top: 3px; }}
+.adsband p {{ color: #C9D3E2; font-size: 9.8pt; margin-top: 4px; line-height: 1.4; }}
+.chips {{ display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }}
+.chips span {{ border: 1px solid rgba(230, 215, 188, .55); color: #fff; border-radius: 999px; padding: 2px 10px;
+               font-size: 8.6pt; font-weight: 600; background: rgba(255, 255, 255, .08); }}
+.siteband {{ margin-top: 0.18in; background: {IVORY}; border: 1px solid {LINE}; border-radius: 18px;
+             padding: 12px 22px 12px 12px; display: grid; grid-template-columns: 1.95in 1fr; gap: 20px;
+             align-items: center; }}
+.siteband .art {{ background: #fff; height: 1.02in; }}
+.siteband .art svg {{ height: 0.96in; }}
+.siteband .kick {{ color: {GOLD}; }}
+.siteband b {{ color: {NAVY}; }}
+.siteband p {{ color: {GREY}; font-size: 9.8pt; margin-top: 4px; line-height: 1.4; }}
+.siteband .chips span {{ color: {NAVY}; border-color: {GOLD_L}; background: #fff; }}
 .wides {{ grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }}
 .wides .tile.wide {{ grid-column: auto; grid-template-columns: 1.2in 1fr; gap: 14px; padding: 9px 16px 9px 9px; }}
 .wides .tile.wide .art {{ height: 1in; }}
@@ -283,18 +336,18 @@ h1 em {{ font-style: italic; font-weight: 400; color: {GOLD}; }}
 .contact {{ display: flex; gap: 22px; align-items: center; font-weight: 600; font-size: 10.4pt; color: {INK}; }}
 .contact span {{ display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }}
 .steps {{ display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }}
-.step .art {{ background: {IVORY}; border-radius: 16px; height: 1.6in; display: flex; align-items: center;
+.step .art {{ background: {IVORY}; border-radius: 16px; height: 1.22in; display: flex; align-items: center;
               justify-content: center; position: relative; }}
-.step .art svg {{ height: 1.32in; max-width: 100%; width: auto; margin-top: 10px; }}
+.step .art svg {{ height: 1.02in; max-width: 100%; width: auto; margin-top: 10px; }}
 .step .n {{ position: absolute; top: 7px; left: 11px; font-family: BSerif; font-style: italic; font-size: 15pt; color: {GOLD}; }}
 .step b {{ display: block; font-family: BSerif; font-weight: 600; font-size: 12.6pt; color: {NAVY}; margin-top: 11px; }}
 .step p {{ color: {GREY}; font-size: 9.6pt; margin-top: 3px; }}
 .inds {{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }}
-.ind {{ display: flex; align-items: center; gap: 10px; border: 1px solid {LINE}; border-radius: 12px; padding: 14px 12px;
+.ind {{ display: flex; align-items: center; gap: 10px; border: 1px solid {LINE}; border-radius: 12px; padding: 10px 12px;
         font-size: 9.8pt; font-weight: 600; color: {NAVY}; }}
 .ind .i {{ width: 34px; height: 34px; border-radius: 50%; background: {GOLD_XL}; display: flex; align-items: center;
            justify-content: center; flex: none; }}
-.promise {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-bottom: 0.35in; }}
+.promise {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-bottom: 0; }}
 .promise div {{ display: flex; gap: 10px; align-items: flex-start; font-size: 10.6pt; color: {INK}; font-weight: 600;
                 line-height: 1.35; }}
 .promise svg {{ flex: none; margin-top: 1px; }}
@@ -331,6 +384,17 @@ def top(d: dict) -> str:
     return f'<div class="top"><span class="mark">{esc(d["brand"]).upper()}</span><span class="tag">{esc(d["tagline"])}</span></div>'
 
 
+def band(cls: str, b: dict | None) -> str:
+    """A wide banner with a drawing, a kicker, a title, a line and chips: the ad campaigns at the top of page 1
+    ("adsband"), the website on page 2 ("siteband")."""
+    if not b:
+        return ""
+    chips = "".join(f"<span>{esc(c)}</span>" for c in b.get("chips") or [])
+    return (f'<div class="{cls}"><div class="art">{ART[b["art"]]()}</div><div><div class="kick">{esc(b["kicker"])}'
+            f'</div><b>{esc(b["title"])}</b><p>{esc(b["text"])}</p>' + (f'<div class="chips">{chips}</div>' if chips
+                                                                          else "") + "</div></div>")
+
+
 def page_one(d: dict) -> str:
     def tile(s: dict) -> str:
         if s.get("wide"):
@@ -345,6 +409,7 @@ def page_one(d: dict) -> str:
     return f"""<section class="page">{top(d)}
 <h1>{headline(d["headline"])}</h1>
 <p class="sub">{esc(d["subline"])}</p>
+{band("adsband", d.get("ads_band"))}
 <div class="label">What we do for you</div>
 <div class="grid">{tiles}</div>
 <div class="strip"><span class="ask">Talk to us</span>{contact_html(d)}</div>
@@ -365,6 +430,7 @@ def page_two(d: dict) -> str:
 <div class="inds">{inds}</div>
 <div class="label">Our promise</div>
 <div class="promise">{promise}</div>
+{band("siteband", d.get("website_band"))}
 <div class="cta"><div><h2>{esc(d["cta_title"])}</h2><p>{esc(d["cta_text"])}</p></div>{contact_html(d, light=True)}</div>
 <div class="foot"><span>{esc(d["brand"])} · {esc(d["tagline"])}</span><span>2 / 2</span></div>
 </section>"""
