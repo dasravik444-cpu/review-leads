@@ -1,19 +1,20 @@
-"""The India overview PDF of AR (Aurenflow India): two pages, US Letter, attached to every first e-mail and
-WhatsApp chat (marketing/brochure-in.json -> marketing/pitch-in.pdf).
+"""AR's India overview PDF (Aurenflow India): two pages, US Letter, attached to every first e-mail and WhatsApp chat
+(marketing/brochure-in.json -> marketing/pitch-in.pdf).
 
     python marketing/build_brochure.py                       # -> marketing/pitch-in.pdf (no phone in it)
     python marketing/build_brochure.py --png                 # also page images, to check the layout
-    python marketing/build_brochure.py --phone "+91 ..." --out ~/Aurenflow-AR-India-v2.pdf
+    python marketing/build_brochure.py --phone "+91 ..." --out ~/Aurenflow-AR-India-v3.pdf
                                                              # your own copy with your number (never uploaded)
 
-Since 1 December 2026 the "ads-first" layout of the medical clinic robot's brochures (clinic-growth, international
-v5 / India v4; this builder is theirs, taken over that day, with AR's own drawings and icons added): page 1 the ad
-campaigns, from a monthly ad budget (the owner: about Rs 250 a day on 20 open days = Rs 5,000 a month, paid
-straight to Google or Meta; our service quoted separately), page 2 the automation and the contact.
+Since 1 December 2026 (the owner: "copy the last PDF of Aurenflow International; only the price and the Gmail
+different") this is Aurenflow International's builder (worldreach marketing/build_ads_brochure.py, edition
+INT-2026-12b, "perf-first": page 1 a performance lead-generation proposal - funnel with its metrics, industry
+benchmarks, campaign types, what every campaign includes - page 2 the automation and the contact), with India's
+price (an ad budget from Rs 5,000 a month: about Rs 250 a day on 20 open days, paid straight to Google or Meta plus
+GST; our service quoted separately), AR's outreach Gmail and the rupee sign from Inter's own font. Own copies are
+named Aurenflow-AR-India-vN.pdf: raise N with every new version.
 
-The look: a serif headline face (Playfair Display) with a clean sans body (Inter), deep navy with a muted gold
-accent, warm white, very little text; every service one short line with a drawn illustration (inline SVG made here:
-no stock images, nothing to license). Printed to PDF by Chromium (Playwright, through node), fonts embedded.
+Printed to PDF by Chromium (Playwright, through node), with the fonts embedded (marketing/fonts).
 """
 from __future__ import annotations
 
@@ -262,90 +263,6 @@ ART = {
         person(52, 62, NAVY, 0.95) + person(80, 56, GOLD, 1.05, hair="#6B4A32") + person(108, 62, SKY_D, 0.95)
         + f'<path d="M36 34 L64 22 L84 28 L120 10" fill="none" stroke="{GOLD}" stroke-width="3"/>'
           f'<path d="M111 9 L121 9 L119 19" fill="none" stroke="{GOLD}" stroke-width="3"/>'),
-    # Online ads (Google, Meta and others): a megaphone calling out, an ad card with its "Ad" badge and a click.
-    "ads": lambda: svg(
-        f'<path d="M26 58 L58 46 V86 L26 74z" fill="{NAVY}"/>'
-        f'<rect x="18" y="56" width="12" height="20" rx="3" fill="{NAVY2}"/>'
-        f'<path d="M36 76 L42 94 H50 L46 78" fill="{SKY_D}"/>'
-        f'<path d="M64 54 q8 12 0 24" fill="none" stroke="{GOLD}" stroke-width="3"/>'
-        f'<path d="M70 48 q13 18 0 36" fill="none" stroke="{GOLD}" stroke-width="3" opacity=".6"/>'
-        f'<rect x="84" y="22" width="60" height="74" rx="8" fill="#fff" stroke="{NAVY}" stroke-width="2.4"/>'
-        f'<rect x="92" y="30" width="18" height="10" rx="5" fill="{GOLD}"/>'
-        f'<text x="101" y="38" font-family="BSans" font-weight="700" font-size="7.5" fill="#fff" '
-        f'text-anchor="middle">Ad</text>'
-        f'<rect x="92" y="46" width="44" height="22" rx="4" fill="{SKY}"/>'
-        f'<path d="M96 66 L106 55 L113 62 L119 57 L132 66z" fill="{SKY_D}"/>'
-        f'<rect x="92" y="74" width="36" height="4" rx="2" fill="{NAVY}"/>'
-        f'<rect x="92" y="82" width="22" height="8" rx="4" fill="{GOLD}"/>'
-        f'<path d="M122 84 L122 104 L127 99 L132 108 L136 106 L131 97 L138 96z" fill="{NAVY}" stroke="#fff" '
-        f'stroke-width="1.6"/>'),
-    # The ad campaigns banner at the top (30 November 2026): a search-ad bar, a chat ad, an ad post on a phone, results up.
-    "campaign": lambda: svg(
-        f'<rect x="8" y="16" width="92" height="20" rx="10" fill="#fff" stroke="{NAVY}" stroke-width="2"/>'
-        f'<circle cx="20" cy="26" r="4.2" fill="none" stroke="{NAVY}" stroke-width="2"/><path d="M23 29 L26 32" '
-        f'stroke="{NAVY}" stroke-width="2"/><rect x="32" y="23" width="30" height="5" rx="2.5" fill="{SKY}"/>'
-        f'<rect x="68" y="21" width="24" height="10" rx="5" fill="{GOLD}"/>'
-        f'<text x="80" y="29" font-family="BSans" font-weight="700" font-size="7" fill="#fff" text-anchor="middle">Ad</text>'
-        f'<path d="M12 50 h52 a8 8 0 0 1 8 8 v14 a8 8 0 0 1 -8 8 h-38 l-10 8 v-8 h-4 a8 8 0 0 1 -8 -8 v-14 a8 8 0 0 1 8 -8z" '
-        f'fill="{GOLD_XL}" stroke="{GOLD}" stroke-width="2"/>'
-        f'<rect x="16" y="58" width="40" height="5" rx="2.5" fill="{GOLD}"/><rect x="16" y="67" width="28" height="4" '
-        f'rx="2" fill="{GOLD_L}"/>'
-        f'<rect x="98" y="30" width="46" height="80" rx="9" fill="{NAVY}"/><rect x="102" y="38" width="38" height="64" '
-        f'rx="4" fill="#fff"/><rect x="106" y="43" width="30" height="22" rx="3" fill="{SKY}"/>'
-        f'<path d="M108 63 L116 54 L122 60 L127 56 L134 63z" fill="{SKY_D}"/><circle cx="129" cy="49" r="3" fill="{GOLD}"/>'
-        f'<rect x="106" y="70" width="22" height="4" rx="2" fill="{NAVY}"/><rect x="106" y="78" width="30" height="3" rx="1.5" '
-        f'fill="{SKY}"/><rect x="106" y="88" width="20" height="8" rx="4" fill="{GOLD}"/>'
-        f'<path d="M30 108 L54 94 L66 100 L88 84" fill="none" stroke="{GOLD}" stroke-width="3"/>'
-        f'<path d="M80 83 L89 83 L88 92" fill="none" stroke="{GOLD}" stroke-width="3"/>', w=160, h=120),
-    # The website banner on page 2 (30 November 2026): a laptop with a booking page and the same site on a phone.
-    "site": lambda: svg(
-        f'<rect x="14" y="22" width="104" height="66" rx="6" fill="#fff" stroke="{NAVY}" stroke-width="2.4"/>'
-        f'<path d="M6 92 h120 l-6 8 h-108z" fill="{NAVY}"/>'
-        f'<rect x="22" y="30" width="88" height="8" rx="2" fill="{NAVY2}"/><circle cx="27" cy="34" r="1.6" fill="{GOLD}"/>'
-        f'<rect x="22" y="44" width="46" height="30" rx="3" fill="{SKY}"/>'
-        f'<path d="M24 72 L38 58 L47 66 L54 61 L66 72z" fill="{SKY_D}"/>'
-        f'<rect x="74" y="46" width="34" height="5" rx="2.5" fill="{NAVY}"/><rect x="74" y="55" width="28" height="3.5" '
-        f'rx="1.7" fill="{SKY}"/><rect x="74" y="62" width="32" height="3.5" rx="1.7" fill="{SKY}"/>'
-        f'<rect x="74" y="70" width="26" height="9" rx="4.5" fill="{GOLD}"/>'
-        f'<rect x="114" y="44" width="34" height="58" rx="7" fill="{NAVY}"/><rect x="117" y="50" width="28" height="46" '
-        f'rx="3" fill="#fff"/><rect x="120" y="54" width="22" height="14" rx="2" fill="{SKY}"/>'
-        f'<rect x="120" y="72" width="16" height="3" rx="1.5" fill="{NAVY}"/><rect x="120" y="85" width="22" height="7" '
-        f'rx="3.5" fill="{GOLD}"/>', w=160, h=120),
-    # Page 1's performance-marketing drawings (1 December 2026, the owner: "specific terms and indications, like
-    # marketing teams use - nothing childish"): the lead funnel, the results dashboard, retargeting.
-    "funnel": lambda: svg(
-        f'<circle cx="46" cy="10" r="3" fill="{SKY_D}"/><circle cx="62" cy="8" r="3" fill="{SKY_D}"/>'
-        f'<circle cx="80" cy="10" r="3" fill="{SKY_D}"/><circle cx="98" cy="8" r="3" fill="{SKY_D}"/>'
-        f'<circle cx="114" cy="10" r="3" fill="{SKY_D}"/>'
-        f'<path d="M26 18 H134 L121 44 H39 Z" fill="{NAVY}"/>'
-        f'<path d="M42 48 H118 L106 72 H54 Z" fill="{NAVY2}"/>'
-        f'<path d="M57 76 H103 L93 100 H67 Z" fill="{GOLD}"/>'
-        f'<text x="80" y="34" font-family="BSans" font-weight="700" font-size="9" fill="#fff" text-anchor="middle">REACH</text>'
-        f'<text x="80" y="63" font-family="BSans" font-weight="700" font-size="9" fill="#fff" text-anchor="middle">CLICKS</text>'
-        f'<text x="80" y="91" font-family="BSans" font-weight="700" font-size="9" fill="#fff" text-anchor="middle">LEADS</text>'
-        f'<circle cx="80" cy="110" r="7" fill="#fff" stroke="{GOLD}" stroke-width="2"/>'
-        f'<path d="M76.5 110 L79 112.5 L84 107.5" fill="none" stroke="{GOLD}" stroke-width="2"/>', bg=False),
-    "kpi": lambda: svg(
-        f'<rect x="10" y="14" width="140" height="94" rx="9" fill="#fff" stroke="{NAVY}" stroke-width="2.2"/>'
-        f'<rect x="10" y="14" width="140" height="16" rx="9" fill="{NAVY}"/><rect x="10" y="24" width="140" height="6" fill="{NAVY}"/>'
-        f'<circle cx="20" cy="22" r="2.2" fill="{GOLD}"/><circle cx="27" cy="22" r="2.2" fill="{GOLD_L}"/>'
-        f'<text x="20" y="44" font-family="BSans" font-weight="700" font-size="8" fill="{NAVY}">LEADS</text>'
-        f'<path d="M50 38 l5 -5 l5 5" fill="none" stroke="{GOLD}" stroke-width="2"/>'
-        f'<rect x="20" y="78" width="9" height="20" rx="2" fill="{GOLD_L}"/><rect x="33" y="70" width="9" height="28" rx="2" fill="{GOLD_L}"/>'
-        f'<rect x="46" y="62" width="9" height="36" rx="2" fill="{GOLD}"/><rect x="59" y="52" width="9" height="46" rx="2" fill="{GOLD}"/>'
-        f'<line x1="80" y1="36" x2="80" y2="100" stroke="{LINE}" stroke-width="1.5"/>'
-        f'<text x="88" y="44" font-family="BSans" font-weight="700" font-size="8" fill="{NAVY}">COST / LEAD</text>'
-        f'<path d="M90 56 L104 64 L116 70 L128 82 L140 88" fill="none" stroke="{NAVY}" stroke-width="2.6"/>'
-        f'<circle cx="140" cy="88" r="3.2" fill="{NAVY}"/>'
-        f'<path d="M132 92 l8 0 l0 -8" fill="none" stroke="{NAVY}" stroke-width="0"/>', bg=False),
-    "retarget": lambda: svg(
-        f'<circle cx="68" cy="64" r="40" fill="#fff" stroke="{NAVY}" stroke-width="2.4"/>'
-        f'<circle cx="68" cy="64" r="28" fill="{SKY}"/><circle cx="68" cy="64" r="17" fill="#fff" stroke="{NAVY}" stroke-width="2"/>'
-        f'<circle cx="68" cy="64" r="7" fill="{GOLD}"/>'
-        f'<path d="M132 18 L72 60" stroke="{NAVY}" stroke-width="3"/><path d="M72 60 L80 50 L84 57 Z" fill="{NAVY}"/>'
-        f'<path d="M126 14 L140 12 L136 26 Z" fill="{GOLD}"/>'
-        f'<path d="M118 84 a18 18 0 1 0 -6 20" fill="none" stroke="{GOLD}" stroke-width="3"/>'
-        f'<path d="M106 100 L113 106 L116 97" fill="none" stroke="{GOLD}" stroke-width="3"/>', bg=False),
 }
 
 ICONS = {
@@ -373,15 +290,13 @@ ICONS = {
     "stethoscope": '<path d="M5 3H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V5a2 2 0 0 0-2-2h-1M8 15a6 6 0 0 0 12 0v-3"/><circle cx="20" cy="10" r="2"/>',
     "wrench": '<path d="M14.7 6.3a4 4 0 0 0 5 5L12 19a2.1 2.1 0 0 1-3-3l7.7-7.7a4 4 0 0 0-2-2zM14.7 6.3 17 4"/>',
     "check": '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    "retarget": '<path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v4.5h-4.5"/><circle cx="12" cy="12" r="3"/>',
+    "target": '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1"/>',
+    "form": '<rect x="4.5" y="3" width="15" height="18" rx="2.5"/><path d="M8 8h8M8 12h8M8 16h4"/>',
     "phone": '<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 '
              '2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 '
              '0 0 1 2.1-.5c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/>',
     "mail": '<rect x="2.5" y="5" width="19" height="14" rx="2"/><path d="M3 6.5l9 6.5 9-6.5"/>',
-    # AR's kinds of business (1 December 2026)
-    "bag": '<path d="M6 8h12l-1 12H7L6 8z"/><path d="M9 8a3 3 0 0 1 6 0"/>',
-    "home": '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
-    "book": '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/><path d="M8 7h7"/>',
-    "camera": '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7l2-3h4l2 3"/><circle cx="12" cy="13.5" r="3.5"/>',
 }
 
 
@@ -505,12 +420,29 @@ h1 em {{ font-style: italic; font-weight: 400; color: {GOLD_L}; }}
 .flow b {{ color: {NAVY}; }}
 .af2-head {{ margin-top: 0.16in; }}
 .ads1 .label {{ margin: 0.19in 0 10px; }}
+.perf .label {{ margin: 0.12in 0 7px; }}
+.perf .af-hero h1 {{ font-size: 26pt; }}
+.perf .af-hero {{ padding: 15px 26px 15px; }}
+.funnel {{ padding: 0 2px; }}
+.kpis {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }}
+.kpi {{ border-left: 3px solid {GOLD}; background: {IVORY}; border-radius: 0 12px 12px 0; padding: 8px 14px 9px; }}
+.kpi .v {{ font-family: BSerif; font-weight: 600; font-size: 23pt; line-height: 1.05; color: {NAVY}; }}
+.kpi .v sup {{ font-family: BSans; font-size: 8pt; color: {GOLD}; margin-left: 2px; vertical-align: top; }}
+.kpi .t {{ font-size: 8.9pt; color: {GREY}; margin-top: 3px; line-height: 1.3; }}
+.perf .ch b {{ font-size: 11.8pt; }}
+.perf .ch p {{ font-size: 8.8pt; }}
+.incl {{ display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px 22px; }}
+.incl div {{ display: flex; gap: 8px; align-items: flex-start; font-size: 9.4pt; color: {GREY}; line-height: 1.35; }}
+.incl svg {{ flex: none; margin-top: 1px; }}
+.incl b {{ color: {NAVY}; font-weight: 700; }}
 .af2-head h2 {{ font-family: BSerif; font-weight: 500; font-size: 25pt; line-height: 1.1; color: {NAVY}; }}
 .af2-head h2 em {{ color: {GOLD}; }}
 .af2-head p {{ font-size: 10.6pt; color: {GREY}; margin-top: 7px; max-width: 6.6in; }}
 .steps.short .step .art {{ height: 1.05in; }}
 .with-ads .ind {{ padding: 7px 12px; }}
-.with-ads .cta {{ padding: 20px 28px; }}
+.with-ads .cta {{ padding: 15px 28px; }}
+.with-ads .cta .contact {{ gap: 6px; font-size: 11pt; }}
+.with-ads .cta h2 {{ font-size: 23pt; }}
 .with-ads .af2-head + .label + .grid .tile .art {{ height: 0.64in; }}
 .with-ads .af2-head + .label + .grid .tile .art svg {{ height: 0.6in; }}
 .steps.short .step .art svg {{ height: 0.86in; margin-top: 6px; }}
@@ -571,8 +503,8 @@ def contact_html(d: dict, light: bool = False) -> str:
     if d.get("phone"):
         items.append(f'<span>{icon("phone", 17, color)}{esc(d["phone"])} <small style="font-weight:500;opacity:.8">'
                      f'call or WhatsApp</small></span>')
-    if d.get("email"):
-        items.append(f'<span>{icon("mail", 17, color)}{esc(d["email"])}</span>')
+    for mail in [m.strip() for m in str(d.get("email") or "").split(",") if m.strip()]:
+        items.append(f'<span>{icon("mail", 17, color)}{esc(mail)}</span>')
     if not items:
         items.append(f'<span>{icon("mail", 17, color)}{esc(d.get("contact_fallback"))}</span>')
     return f'<div class="contact">{"".join(items)}</div>'
@@ -653,14 +585,6 @@ def page_two(d: dict) -> str:
 </section>"""
 
 
-def amount(text: str) -> str:
-    """The price figure. A long one ("₹5,000", India) is set smaller, its currency sign smaller still, so it fits
-    the box; a short one ("$100") stays as it was."""
-    if len(text) > 4 and not text[0].isdigit():
-        return f'<span class="cur">{esc(text[0])}</span>{esc(text[1:])}'
-    return esc(text)
-
-
 def page_one_ads(d: dict) -> str:
     """Ads-first page one: what the ad campaigns do, from what budget, on which platforms, and how we run them."""
     a = d["ads_page"]
@@ -684,6 +608,67 @@ def page_one_ads(d: dict) -> str:
 <div class="label">{esc(a["flow_label"])}</div>
 <div class="flow">{flow}</div>
 <div class="foot" style="margin-top:auto;padding-top:12px"><span class="s">{esc(a["sources"])}</span><span>1 / 2</span></div>
+</section>"""
+
+
+def funnel_svg(stages: list[dict]) -> str:
+    """The lead funnel: four stages, each narrower than the one before, with the figures we steer by underneath."""
+    w, gap, n = 720, 8, len(stages)
+    sw = (w - gap * (n - 1)) / n
+    fills = [NAVY, NAVY2, "#2F5487", GOLD]
+    parts = []
+    for i, st in enumerate(stages):
+        x = i * (sw + gap)
+        h0, h1 = 96 - i * 15, 96 - (i + 1) * 15
+        y0, y1 = (96 - h0) / 2, (96 - h1) / 2
+        tip = 14 if i < n - 1 else 0
+        pts = f"{x},{y0} {x + sw - tip},{y1} {x + sw},{48} {x + sw - tip},{96 - y1} {x},{96 - y0}"
+        parts.append(f'<polygon points="{pts}" fill="{fills[i % len(fills)]}"/>')
+        cx = x + (sw - tip) / 2
+        parts.append(f'<text x="{cx}" y="44" text-anchor="middle" font-family="BSans" font-weight="800" '
+                     f'font-size="15" fill="#fff" letter-spacing="1.5">{esc(st["name"]).upper()}</text>')
+        parts.append(f'<text x="{cx}" y="62" text-anchor="middle" font-family="BSans" font-weight="500" '
+                     f'font-size="10.5" fill="#E8EDF5">{esc(st["what"])}</text>')
+        parts.append(f'<text x="{cx}" y="113" text-anchor="middle" font-family="BSans" font-weight="700" '
+                     f'font-size="10.5" fill="{NAVY}">{esc(st["kpi"])}</text>')
+    return (f'<svg viewBox="0 0 {w} 118" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;'
+            f'display:block">{"".join(parts)}</svg>')
+
+
+def amount(text: str) -> str:
+    """The price figure. A long one ("₹5,000", India) is set smaller, its currency sign smaller still, so it fits the
+    box (the clinic robot's way, 1 December 2026); a short one ("$100") stays as it was."""
+    if len(text) > 4 and not text[0].isdigit():
+        return f'<span class="cur">{esc(text[0])}</span>{esc(text[1:])}'
+    return esc(text)
+
+
+def page_one_perf(d: dict) -> str:
+    """Performance page one (the owner, 1 Dec 2026): lead generation in the terms marketing teams use - the funnel,
+    sourced industry benchmarks, the campaign types, what is included - and the ad budget."""
+    a = d["perf_page"]
+    pr = a["price"]
+    kpis = "".join(f'<div class="kpi"><div class="v">{esc(k["value"])}<sup>{esc(k.get("src", ""))}</sup></div>'
+                   f'<div class="t">{esc(k["text"])}</div></div>' for k in a["benchmarks"])
+    camps = "".join(f'<div class="ch"><span class="i">{icon(c["icon"], 19, "#fff", 1.9)}</span><b>{esc(c["name"])}</b>'
+                    f'<p>{esc(c["text"])}</p></div>' for c in a["campaigns"])
+    inc = "".join(f'<div>{icon("check", 17, GOLD, 2.6)}<span><b>{esc(x["title"])}</b> {esc(x["text"])}</span></div>'
+                  for x in a["included"])
+    return f"""<section class="page ads1 perf">{top(d)}
+<div class="af-hero"><div><div class="eyebrow">{esc(a["eyebrow"])}</div>
+<h1>{headline(a["headline"])}</h1><p class="sub">{esc(a["subline"])}</p></div>
+<div class="price"><div class="from">{esc(pr["from"])}</div><div class="amt{" long" if len(pr["amount"]) > 4 else ""}">{amount(pr["amount"])}<small>{esc(pr["per"])}</small></div>
+<div class="note">{esc(pr["note"])}</div></div></div>
+<div class="label">{esc(a["funnel_label"])}</div>
+<div class="funnel">{funnel_svg(a["funnel"])}</div>
+<div class="label">{esc(a["benchmarks_label"])}</div>
+<div class="kpis">{kpis}</div>
+<div class="label">{esc(a["campaigns_label"])}</div>
+<div class="chan">{camps}</div>
+<div class="anyp"><span class="i">{icon("plus", 15, "#fff", 2.2)}</span>{esc(a["any_platform"])}</div>
+<div class="label">{esc(a["included_label"])}</div>
+<div class="incl">{inc}</div>
+<div class="foot" style="margin-top:auto;padding-top:10px"><span class="s">{esc(a["sources"])}</span><span>1 / 2</span></div>
 </section>"""
 
 
@@ -712,8 +697,13 @@ def page_two_auto(d: dict) -> str:
 
 
 def build_html(d: dict) -> str:
-    title = f"{d['brand']} overview, edition {d.get('edition', '')}"
-    pages = page_one_ads(d) + page_two_auto(d) if d.get("layout") == "ads-first" else page_one(d) + page_two(d)
+    title = f"{d['brand']} brochure, edition {d.get('edition', '')}"
+    if d.get("layout") == "perf-first":
+        pages = page_one_perf(d) + page_two_auto(d)
+    elif d.get("layout") == "ads-first":
+        pages = page_one_ads(d) + page_two_auto(d)
+    else:
+        pages = page_one(d) + page_two(d)
     return (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><title>{esc(title)}</title>'
             f"<style>{fonts_css()}\n{CSS}</style></head><body>{pages}</body></html>")
 
@@ -750,7 +740,7 @@ def main(argv=None) -> int:
     ap.add_argument("--png", action="store_true", help="also page images next to the PDF")
     ap.add_argument("--html", action="store_true", help="only write the HTML (no Chromium needed)")
     ap.add_argument("--phone", default="")
-    ap.add_argument("--email", default="")
+    ap.add_argument("--email", default="", help="one or more, separated by commas")
     a = ap.parse_args(argv)
     if a.all:
         rest = [x for x in (argv if argv is not None else sys.argv[1:]) if x != "--all"]
@@ -758,7 +748,7 @@ def main(argv=None) -> int:
     source, default_out = EDITIONS[a.edition]
     a.out = a.out or str(HERE / default_out)
     d = json.loads((HERE / source).read_text(encoding="utf-8"))
-    d["phone"], d["email"] = a.phone.strip(), (a.email.strip() or d.get("email", ""))
+    d["phone"], d["email"] = a.phone.strip(), (a.email.strip() or d.get("email", ""))   # AR's Gmail by default
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     page = build_html(d)

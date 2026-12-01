@@ -44,9 +44,10 @@ ar help  lists them; android/setup.sh writes it). They are not a programmer: giv
 - No prices anywhere a business sees them (e-mails, WhatsApp) since 15 October 2026. The one exception, since 1
   December 2026 (the owner): the PDF's ad budget, "Ads from just Rs 5,000 a month" (about Rs 250 a day on 20 open
   days, paid straight to Google or Meta; our service quoted separately), like the medical clinic robot's brochure.
-- The PDF (since 1 December 2026: the clinic robot's ads-first layout, page 1 lead-generation campaigns, page 2 the
-  automation): marketing/build_brochure.py + brochure-in.json -> pitch-in.pdf; the owner's copy with the number is
-  Aurenflow-AR-India-vN.pdf (raise N for every new version;  import  takes it from Download).
+- The PDF is a copy of Aurenflow International's latest brochure (worldreach build_ads_brochure.py / brochure-ads.json,
+  "perf-first": page 1 a lead-generation proposal, page 2 the automation) - the owner, 1 December 2026: only the
+  price (Rs) and AR's Gmail differ. marketing/build_brochure.py + brochure-in.json -> pitch-in.pdf; the owner's copy
+  with the number is Aurenflow-AR-India-vN.pdf (raise N for every new version;  import  takes it from Download).
 - AR e-mails the owner (OUTREACH_NOTIFY_EMAIL, das.ravik444) by itself (scripts/robot.py owner_checks, since 1 December
   2026): a Gmail account that sent nothing for 3 hours (the night's lead search excepted), "it had stopped for a
   while" after Android closed it, and at 8 AM India time the last 24 hours: sent, delivered, replies, positive

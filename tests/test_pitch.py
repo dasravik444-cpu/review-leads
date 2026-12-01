@@ -95,37 +95,34 @@ def brochure():
     return mod
 
 
-def test_the_india_brochure_is_ads_first_with_only_the_ad_budget_as_a_price_and_no_number_in_the_public_copy():
+def test_the_india_brochure_is_aurenflow_internationals_with_indias_price_and_gmail_and_no_number_in_public():
+    import re
+
     b = brochure()
     d = json.loads((ROOT / "marketing" / "brochure-in.json").read_text(encoding="utf-8"))
     html = b.build_html({**d, "phone": ""})
     words = visible(html).lower()
-    # 1 December 2026, the owner: the clinic robot's ads-first layout, and one price - the ad budget, about Rs 250 a
-    # day on 20 open days, paid to Google or Meta; our own service is quoted separately (no fee, no other price)
-    assert d["layout"] == "ads-first" and d["ads_page"]["price"]["amount"] == "₹5,000"
-    assert "₹5,000 a month = about ₹250 a day on 20 open days" in words.replace("&nbsp;", " ") or \
-        "₹5,000 a month = about ₹250 a day on 20 open days".lower() in words
-    assert "our service is quoted separately" in words and "paid straight to google or meta" in words
-    for price in ("$", "fee", "fees", "subscription", "3,000", "8,000", "10,000", "6,250"):
+    # 1 December 2026, the owner: a copy of Aurenflow International's last brochure (worldreach brochure-ads.json,
+    # INT-2026-12b, "perf-first"), different only in the price and the Gmail
+    assert d["layout"] == "perf-first" and d["email"] == "das.ravik002@gmail.com"
+    for page in ("perf_page", "ads_page"):
+        assert d[page]["price"]["amount"] == "₹5,000" and "₹250" in d[page]["price"]["note"]
+    assert "$" not in json.dumps(d) and "dollar" not in json.dumps(d)
+    assert set(re.findall(r"₹[\d,]+", words)) == {"₹5,000", "₹250"}             # the ad budget, the only price
+    assert "our service is quoted separately" in words and "gst" in words and "not a promise of results" in words
+    for price in ("fee", "fees", "subscription", "6,250", "10,000"):
         assert not has_word(words, price), price
-    assert set(__import__("re").findall(r"₹[\d,]+", words)) == {"₹5,000", "₹250"}
-    page1, page2 = d["ads_page"], d["auto_page"]
-    for x in page1["benefits"] + page2["services"]:
-        assert x["art"] in b.ART, x["art"]                                  # a drawing for every service
-    for x in page1["channels"] + d["industries"]:
+    for x in d["auto_page"]["services"]:
+        assert x["art"] in b.ART, x["art"]
+    for x in d["perf_page"]["campaigns"] + d["industries"]:
         assert x["icon"] in b.ICONS, x["icon"]
-    text = html.replace("&amp;", "&").replace("&#x27;", "'").replace("\u00a0", " ")
-    # page 1 in performance-marketing terms (the owner, 1 December 2026: leads, not "known in your area")
-    for what in ("More leads. Lower", "cost per lead", "Lead generation", "Retargeting", "Conversion tracking",
-                 "A/B tests", "Google Search & Maps", "Facebook & Instagram", "WhatsApp ads", "YouTube",
-                 "Or any other platform you want", "More Google reviews", "A website that books",
-                 "Let's talk for 5 minutes.", "das.ravik002@gmail.com", "Coaching & classes"):
+    text = html.replace("&amp;", "&").replace("&#x27;", "'")
+    assert "ad campaigns built to deliver leads." in " ".join(words.split())
+    for what in ("Impressions · CPM", "Conversion rate · CPL", "Booking rate · ROAS",
+                 "8.18%", "Meta lead ads", "Retargeting", "Conversion tracking", "das.ravik002@gmail.com"):
         assert what in text, what
-    assert "15 minutes" not in text and "das.ravik004" not in text and "clinic" not in words and "patient" not in words
-    assert "known in your area" not in words and "neighbourhood" not in words
-    assert "+91" not in visible(html)                                        # the public copy: no number
-    mine = b.build_html({**d, "phone": "+91 90000 00000"})
-    assert "+91 90000 00000" in mine
+    assert "das.ravik004" not in text and "+91" not in visible(html)          # the public copy: no number
+    assert "+91 90000 00000" in b.build_html({**d, "phone": "+91 90000 00000"})
     assert f"edition {d['edition']}" in html.split("<title>")[1].split("</title>")[0]
     pdf = (ROOT / "marketing" / "pitch-in.pdf").read_bytes()                 # the e-mails' PDF is this edition
     assert f"edition {d['edition']}".encode() in pdf and b"90000" not in pdf
