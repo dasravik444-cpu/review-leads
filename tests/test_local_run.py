@@ -138,6 +138,10 @@ def test_india_import_takes_the_india_pdf_only(tmp_path, monkeypatch):
     (downloads / "aurenflow-ads-india.pdf").write_bytes(pdf("India ads", edition(lr, "-in")))
     assert lr.cmd_import(a) == 0
     assert (tmp_path / "data" / "attachment-in.pdf").read_bytes() == pdf("India ads", edition(lr, "-in"))
+    # 1 December 2026: the ads-first edition is called Aurenflow-AR-India-v2.pdf
+    (downloads / "Aurenflow-AR-India-v2.pdf").write_bytes(pdf("India v2", edition(lr, "-in")))
+    assert lr.cmd_import(a) == 0
+    assert (tmp_path / "data" / "attachment-in.pdf").read_bytes() == pdf("India v2", edition(lr, "-in"))
     # 1 December 2026: US lead lists in Download are left alone by India, which does not wait for the robot either
     (downloads / "leads-austin.zip").write_bytes(b"PK")
     monkeypatch.setattr(lr, "job_lock", lambda *a, **k: (_ for _ in ()).throw(AssertionError("waited")))

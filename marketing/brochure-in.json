@@ -1,128 +1,156 @@
 {
-  "_comment": "The India overview PDF (marketing/pitch-in.pdf). Change the words here, then: python marketing/build_brochure.py. Your phone is NOT kept here (this repository is public): it is added only to your own copy, built with --phone.",
-  "brand": "Aurenflow",
-  "tagline": "Customer growth for local businesses",
-  "edition": "IN-2026-11-30",
-  "headline": "Bring old customers back. Win new ones.",
-  "subline": "We run your online ads, bring past customers back, keep your regulars coming and grow your Google reviews. The result: more sales.",
-  "services": [
-    {
-      "art": "sales",
-      "title": "Boost your sales",
-      "text": "Bring past customers back through your door."
-    },
-    {
-      "art": "reviews",
-      "title": "Grow your Google reviews",
-      "text": "Happy customers, asked at the right moment."
-    },
-    {
-      "art": "followup",
-      "title": "Automatic follow-ups",
-      "text": "Every customer hears from you. You lift no finger."
-    },
-    {
-      "art": "reminder",
-      "title": "Rebooking reminders",
-      "text": "A friendly nudge when it is time to come back."
-    },
-    {
-      "art": "winback",
-      "title": "Win back lost customers",
-      "text": "A warm welcome back for those who drifted away."
-    },
-    {
-      "art": "payment",
-      "title": "Missed-payment reminders",
-      "text": "Polite, private and always on time."
-    }
-  ],
-  "steps": [
-    {
-      "art": "talk",
-      "title": "Tell us your challenges",
-      "text": "Quiet days, few reviews, customers drifting away."
-    },
-    {
-      "art": "dig",
-      "title": "We dig deep",
-      "text": "We study your customers, reviews and competitors."
-    },
-    {
-      "art": "approve",
-      "title": "We build your plan",
-      "text": "Share your customer list. We write, you approve."
-    },
-    {
-      "art": "growth",
-      "title": "You see results",
-      "text": "More visits, more reviews, a clear monthly report."
-    }
-  ],
-  "industries": [
-    {
-      "icon": "gym",
-      "label": "Gyms"
-    },
-    {
-      "icon": "yoga",
-      "label": "Yoga & dance studios"
-    },
-    {
-      "icon": "karate",
-      "label": "Martial arts schools"
-    },
-    {
-      "icon": "scissors",
-      "label": "Salons & spas"
-    },
-    {
-      "icon": "bed",
-      "label": "Hotels"
-    },
-    {
-      "icon": "cup",
-      "label": "Restaurants & cafés"
-    },
-    {
-      "icon": "paw",
-      "label": "Pet groomers"
-    },
-    {
-      "icon": "wrench",
-      "label": "Garages"
-    }
-  ],
-  "promises": [
-    "You approve every message before it goes out",
-    "Your customer list stays yours, always",
-    "Fully within Google's review rules"
-  ],
-  "cta_title": "Let's talk for 5 minutes.",
-  "cta_text": "We'll look at your customers together and show you the first messages we'd send. No obligation.",
-  "contact_fallback": "Simply reply to our e-mail",
-  "email": "das.ravik002@gmail.com",
-  "ads_band": {
-    "art": "campaign",
-    "kicker": "We run your ad campaigns",
-    "title": "Ads that bring new customers to your door.",
-    "text": "WhatsApp, Facebook & Instagram, Google or any other online ads: planned, run and watched for you, whatever suits your business.",
-    "chips": [
-      "WhatsApp ads",
-      "Facebook & Instagram ads",
-      "Google Ads",
-      "Other online ads"
-    ]
+ "_comment": "AR's India overview PDF (marketing/pitch-in.pdf), attached to every first e-mail and WhatsApp chat. Since 1 December 2026 the 'ads-first' layout of the medical clinic robot's brochures: page 1 the ad campaigns (ads_page), page 2 the automation (auto_page) and the contact. The price is the ad budget the owner chose: about Rs 250 a day on 20 open days = Rs 5,000 a month, paid straight to Google or Meta; our service is quoted separately. Your phone is NOT kept here (this repository is public): it is added only to your own copy, built with --phone. Change the words here, then: python marketing/build_brochure.py",
+ "brand": "Aurenflow",
+ "tagline": "Customer growth for local businesses",
+ "edition": "IN-2026-12-01",
+ "email": "das.ravik002@gmail.com",
+ "layout": "ads-first",
+ "ads_page": {
+  "eyebrow": "Performance marketing · Lead generation",
+  "headline": "More leads. Lower cost per lead.",
+  "subline": "We plan, launch and optimise your Google, Facebook, Instagram and WhatsApp campaigns for one goal: a steady flow of enquiries that turn into paying customers.",
+  "price": {
+   "from": "Ads from just",
+   "amount": "₹5,000",
+   "per": "a month",
+   "note": "About ₹250 on each day you are open. Paid straight to Google or Meta (plus GST); pause any time."
   },
-  "website_band": {
+  "channels_label": "Channels we run",
+  "channels": [
+   {
+    "icon": "search",
+    "name": "Google Search & Maps",
+    "text": "High-intent search ads: people already looking for what you sell, nearby."
+   },
+   {
+    "icon": "people",
+    "name": "Facebook & Instagram",
+    "text": "Lead-form ads targeted by area, age and interests."
+   },
+   {
+    "icon": "chat",
+    "name": "WhatsApp ads",
+    "text": "Click-to-WhatsApp: every ad click opens a chat with you, a lead ready to book."
+   },
+   {
+    "icon": "play",
+    "name": "YouTube & retargeting",
+    "text": "Video ads, and ads again for people who saw you but did not act."
+   }
+  ],
+  "any_platform": "Or any other platform you want: we run it there too.",
+  "benefits_label": "What we optimise for",
+  "benefits": [
+   {
+    "art": "funnel",
+    "title": "Lead generation",
+    "text": "Campaigns built to bring calls, chats, form fills and bookings, not just views."
+   },
+   {
+    "art": "kpi",
+    "title": "Lower cost per lead",
+    "text": "Conversion tracking on every ad; budget moves to what brings leads cheapest."
+   },
+   {
+    "art": "retarget",
+    "title": "Retargeting & conversion",
+    "text": "Ads again for warm prospects, and every lead followed up until they buy."
+   }
+  ],
+  "flow_label": "How we run your campaigns",
+  "flow": [
+   {
+    "title": "Targeting",
+    "text": "your area, your buyers, your offer."
+   },
+   {
+    "title": "Creatives & A/B tests",
+    "text": "you approve every ad."
+   },
+   {
+    "title": "Weekly optimisation",
+    "text": "budget to the best ads and keywords."
+   },
+   {
+    "title": "Monthly report",
+    "text": "spend, leads, cost per lead, sales."
+   }
+  ],
+  "sources": "₹5,000 a month = about ₹250 a day on 20 open days. Minimum budgets are set by Google and Meta. Our service is quoted separately."
+ },
+ "auto_page": {
+  "eyebrow": "And when they message, everything runs by itself",
+  "headline": "Every enquiry answered. Every customer back.",
+  "subline": "The people your ads bring in reach a business that always answers, follows up and brings them back.",
+  "services_label": "What we set up for you",
+  "services": [
+   {
+    "art": "followup",
+    "title": "Every enquiry answered",
+    "text": "WhatsApp, Instagram and Facebook messages answered, every enquiry followed up."
+   },
+   {
+    "art": "winback",
+    "title": "Past customers back",
+    "text": "A friendly message to customers who have not been back in a while."
+   },
+   {
+    "art": "reminder",
+    "title": "Rebooking reminders",
+    "text": "A nudge when it is time to come back, on WhatsApp or e-mail."
+   },
+   {
+    "art": "reviews",
+    "title": "More Google reviews",
+    "text": "Happy customers, asked at the right moment."
+   },
+   {
     "art": "site",
-    "kicker": "Websites",
-    "title": "Need a website? We build that too.",
-    "text": "A fast, good-looking site that turns visitors into bookings, set up and looked after for you.",
-    "chips": [
-      "Works on every phone",
-      "Booking & WhatsApp buttons",
-      "Looked after for you"
-    ]
+    "title": "A website that books",
+    "text": "Menu or services, timings, location and a booking button, looked after for you."
+   },
+   {
+    "art": "sheet",
+    "title": "A report every month",
+    "text": "Enquiries, bookings, reviews and what your ads brought in."
+   }
+  ],
+  "show_steps": false,
+  "show_industries": true
+ },
+ "steps": [],
+ "industries": [
+  {
+   "icon": "cup",
+   "label": "Restaurants, cafés & bars"
+  },
+  {
+   "icon": "scissors",
+   "label": "Salons, spas & gyms"
+  },
+  {
+   "icon": "bed",
+   "label": "Hotels & events"
+  },
+  {
+   "icon": "book",
+   "label": "Coaching & classes"
+  },
+  {
+   "icon": "bag",
+   "label": "Boutiques & stores"
+  },
+  {
+   "icon": "home",
+   "label": "Real estate & interiors"
   }
+ ],
+ "promises": [
+  "You approve every ad and every message",
+  "Your customer list stays yours, always",
+  "Fully within Google's review rules"
+ ],
+ "cta_title": "Let's talk for 5 minutes.",
+ "cta_text": "We show you your ad plan and the first messages we'd send. No obligation.",
+ "contact_fallback": "Simply reply to our e-mail"
 }

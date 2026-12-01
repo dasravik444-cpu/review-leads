@@ -109,7 +109,20 @@ def make_runner(cfg, db, world, **kw):
     return r
 
 
-def test_full_cycle_evidence_dedup_and_rerun(tmp_path):
+def test_full_cycle_evidence_dedup_and_rerun(tmp_path, monkeypatch):
+    # The role-address step asks the real DNS whether a lead's domain takes mail; this test's internet is fake, so
+    # no domain is known to (1 December 2026: royalbanquet.in had started to answer, and contact@ appeared as a candidate).
+    import leadgen.runner as runner_mod
+
+    class NoMail:
+        enabled = True
+
+        def __init__(self, *a, **k):
+            pass
+
+        def has_mx(self, domain):
+            return None                  # "could not tell", as without a network: never a guessed address
+    monkeypatch.setattr(runner_mod, "MXChecker", NoMail)
     cfg = make_config()
     db = DB(str(tmp_path / "state.sqlite"))
     world = World()
