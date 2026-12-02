@@ -331,6 +331,20 @@ def attachments() -> list[Path]:
     return [attachment()]
 
 
+def pdf_paused(addr: str, now: datetime | None = None) -> bool:
+    """This Gmail account sends its first e-mails without the PDF for now ([outreach.email] pdf_off_accounts until
+    pdf_off_until; the owner, 2 December 2026, while das.ravik002 regains its standing with Gmail)."""
+    try:
+        from leadgen.config import load_config
+
+        e = load_config(conf("outreach"))["outreach"]["email"]
+        until = datetime.fromisoformat(str(e.get("pdf_off_until") or ""))
+    except (ValueError, KeyError, OSError):
+        return False
+    accounts = {str(x).strip().lower() for x in e.get("pdf_off_accounts") or []}
+    return (addr or "").strip().lower() in accounts and (now or datetime.now(until.tzinfo)) < until
+
+
 def gmail_accounts() -> list[tuple[str, str]]:
     """The Gmail accounts that send: OUTREACH_GMAIL_ADDRESS / OUTREACH_GMAIL_APP_PASSWORD in settings.txt, then the
     same with _2 and _3 at the end for more accounts (each one sends its own share; docs/LOCAL.md)."""
@@ -426,7 +440,7 @@ def email_test(a) -> int:
             continue
         args = ["outreach", "--config", conf("outreach"), "--db", str(account_db(i)), "--mode", "live",
                 *account_args(i, n), "--test-to", *a.test_to]
-        if not a.no_pdf:
+        if not a.no_pdf and not pdf_paused(addr):
             args += [x for pdf in attachments() for x in ("--attach", str(pdf))]
         env = {"OUTREACH_GMAIL_ADDRESS": addr, "OUTREACH_GMAIL_APP_PASSWORD": pw} if pw else {}
         lanes.append((i, addr, args, env))
@@ -469,7 +483,7 @@ def cmd_emails(a) -> int:
             args += ["--max-emails", "0"]
         elif a.max is not None:
             args += ["--max-emails", str(a.max)]
-        if not a.no_pdf:
+        if not a.no_pdf and not pdf_paused(addr):
             args += [x for pdf in attachments() for x in ("--attach", str(pdf))]
         if a.copy_to:
             args += ["--bcc", a.copy_to]

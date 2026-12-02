@@ -515,8 +515,9 @@ def day_numbers(db: Path, since: float) -> dict:
     return out
 
 
-def owner_checks(now: float, st: dict, settings: dict, send=None) -> dict:
-    """The e-mails to the owner that are due now. Returns the new "alerts" record for the status file."""
+def owner_checks(now: float, st: dict, settings: dict, send=None, force_daily: bool = False) -> dict:
+    """The e-mails to the owner that are due now (force_daily: the 24-hour report now,  robot mail ). Returns the new
+    "alerts" record for the status file."""
     send = send or send_alert
     alerts = dict(st.get("alerts") or {})
     m = market(settings)
@@ -552,7 +553,8 @@ def owner_checks(now: float, st: dict, settings: dict, send=None) -> dict:
                 alerts.pop(key, None)
     local = datetime.fromtimestamp(now, INDIA)
     today = local.date().isoformat()
-    if _on(settings, "ROBOT_DAILY_REPORT") and local.hour >= DAILY_REPORT_HOUR and alerts.get("daily") != today:
+    if force_daily or (_on(settings, "ROBOT_DAILY_REPORT") and local.hour >= DAILY_REPORT_HOUR
+                       and alerts.get("daily") != today):
         # The owner, 1 December 2026: "every day at 8 a.m. the last 24 hours: how many mails were sent, how many were
         # delivered, how many replies, how many positive replies".
         since = now - 86400
@@ -593,6 +595,33 @@ def owner_checks(now: float, st: dict, settings: dict, send=None) -> dict:
         if send(settings, subject, "\n".join(lines)):
             alerts["daily"] = today
     return alerts
+
+
+def mail_now() -> int:
+    """robot mail: the 24-hour report to the owner now, saying where it goes and whether Gmail took it (2 December
+    2026: the first 8 AM report did not show up in the owner's inbox)."""
+    settings = read_settings()
+    accounts = gmail_accounts(settings)
+    if not accounts:
+        print("No Gmail account with an app password in settings.txt: AR cannot e-mail you.  ar settings  to fix.")
+        return 2
+    to = settings.get("OUTREACH_NOTIFY_EMAIL", "").strip()
+    print(f"OUTREACH_NOTIFY_EMAIL in settings.txt: {to or '(not set - the reports go to ' + accounts[0][0] + ')'}")
+    print(f"Sent from: {accounts[0][0]}" + (f" (else {', '.join(a for a, _ in accounts[1:])})" if len(accounts) > 1 else ""))
+    done = []
+
+    def send(s, subject, body):
+        ok = send_alert(s, subject, body)
+        done.append((ok, subject))
+        return ok
+    st = load_status()
+    owner_checks(time.time(), {**st, "alerts": {}}, settings, send=send, force_daily=True)
+    for ok, subject in done:
+        print(("SENT: " if ok else "NOT SENT (Gmail refused or no internet - ar log shows more): ") + f"[AR] {subject}")
+    if any(ok for ok, _ in done):
+        print(f"\nNow look for it in {to or accounts[0][0]}: Inbox, Promotions, Updates AND Spam. In Spam: open it, tap\n"
+              "'Report not spam', and add the sender to your contacts, so the next ones arrive in the inbox.")
+    return 0 if any(ok for ok, _ in done) else 1
 
 
 def report_gap(since: float, until: float, settings: dict, send=None) -> None:
@@ -947,6 +976,7 @@ def main(argv=None) -> int:
     sub.add_parser("status", help="what it does and did, the leads so far")
     r = sub.add_parser("run", help="one job now")
     r.add_argument("job", choices=sorted(PRIORITY))
+    sub.add_parser("mail", help="the 24-hour report to you now, and where it went (a test of the e-mails to you)")
     lg = sub.add_parser("log", help="the end of today's log")
     lg.add_argument("lines", nargs="?", type=int, default=60)
     a = ap.parse_args(argv)
@@ -955,6 +985,8 @@ def main(argv=None) -> int:
     if a.cmd == "status":
         print(status_text())
         return 0
+    if a.cmd == "mail":
+        return mail_now()
     if a.cmd == "log":
         path = log_path()
         text = path.read_text(encoding="utf-8").splitlines() if path.exists() else ["(nothing logged today yet)"]

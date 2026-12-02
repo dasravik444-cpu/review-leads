@@ -39,8 +39,11 @@ ar help  lists them; android/setup.sh writes it). They are not a programmer: giv
   medical clinic robot. Bengaluru first, then Kolkata, Chennai, Delhi, Mumbai (config/in/fleet.toml).
 - We run ad campaigns too (WhatsApp, Facebook & Instagram, Google): the PDF says so at the top, every first e-mail in
   one line ({ads}).
-- Two Gmail accounts, each up to 400 e-mails a day (800 in all, follow-ups included), by the sending plan in
-  config/in/_base.toml; the bounce brakes stop a bad batch (12% of 60+), not a normal day (~9% bounces).
+- Two Gmail accounts: das.ravik002 (1) and das.ravik008 (2, since 29 November; das.ravik003 was locked). Since 2
+  December 2026 (Gmail put das.ravik002's mails in the owner's spam folder) each sends at most 100 e-mails a day,
+  evenly (config/in/_base.toml), follow-ups included; das.ravik002 sends first e-mails WITHOUT the PDF until
+  pdf_off_until (4 December 03:00 IST), with first_text_only (what we do, worded per business) - then the owner
+  tests whether its mails still land in spam. The bounce brakes stop a bad batch (12% of 60+), not a normal day.
 - No prices anywhere a business sees them (e-mails, WhatsApp) since 15 October 2026. The one exception, since 1
   December 2026 (the owner): the PDF's ad budget, "Ads from just Rs 5,000 a month" (about Rs 250 a day on 20 open
   days, paid straight to Google or Meta; our service quoted separately), like the medical clinic robot's brochure.
@@ -52,6 +55,7 @@ ar help  lists them; android/setup.sh writes it). They are not a programmer: giv
   2026): a Gmail account that sent nothing for 3 hours (the night's lead search excepted), "it had stopped for a
   while" after Android closed it, and at 8 AM India time the last 24 hours: sent, delivered, replies, positive
   replies (with who), per Gmail account (none by 9 = AR or the tablet is down).
-  ROBOT_ALERTS / ROBOT_DAILY_REPORT = no switch them off, ROBOT_ALERT_HOURS changes the 3 hours.
+  ROBOT_ALERTS / ROBOT_DAILY_REPORT = no switch them off, ROBOT_ALERT_HOURS changes the 3 hours.  ar mail  sends
+  the 24-hour report at once and prints where it went (a test).
 - The PDF goes with every first e-mail and WhatsApp chat (never with follow-ups): the owner's rule.
 - WhatsApp is sent by hand from the device (`whatsapp`, 7 AM - 9 PM); missed days pile up (up to 7 days' worth).

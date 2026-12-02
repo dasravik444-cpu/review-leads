@@ -67,13 +67,13 @@ def test_india_outreach_has_its_own_tabs_no_prices_and_runs_every_day():
     assert o["email"]["enabled"] is True                             # on since 11 October 2026
     assert o["email"]["days"] == ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
     e = o["email"]
-    # your sending plan (11 October 2026), per Gmail account: 325 in the first 24 hours, then 220, 275, then 400 a day
+    # your sending plan (2 December 2026, after Gmail put das.ravik002 in spam): 100 a day per Gmail account, evenly
     from leadgen.outreach import plan as P
 
     totals = [round(P.allowed(e["plan"], e["plan_then"], h)) for h in (6, 12, 18, 24, 48, 72, 96)]
-    assert totals == [50, 125, 225, 325, 545, 820, 1220]
-    assert e["max_per_24h"] == 400                                   # your ceiling (Gmail stops at ~500), follow-ups included
-    # the bounce brakes stop a bad batch, not a normal day: at ~9% bounces a whole day's 400 still goes out
+    assert totals == [25, 50, 75, 100, 200, 300, 400]
+    assert e["max_per_24h"] == 100                                   # your ceiling, follow-ups included
+    # the bounce brakes stop a bad batch, not a normal day: at ~9% bounces a whole day's e-mails still go out
     assert (e["pause_bounce_rate"], e["pause_min_sends"], e["pause_min_bounces"]) == (0.12, 60, 8)
     assert e["max_bounces_per_day"] >= 0.09 * e["max_per_24h"] and e["bounce_pause_hours"] == 12
     assert e["min_gap_seconds"] >= 60 and e["spread_minutes"] * 60 <= e["run_budget_minutes"] * 60

@@ -162,8 +162,9 @@ case "${1:-status}" in
   off|stop)   stop ;;
   status)     switch_line; inside robot status ;;
   log|logs)   shift; inside robot log "$@" ;;
+  mail)       inside robot mail ;;                     # the 24-hour report to you now (a test)
   run)        shift; inside robot run "$@" ;;
   supervise)  supervise ;;
   watchdog)   [ -f "$STOPFLAG" ] || running || { echo "$(stamp) watchdog: not running - starting" >> "$LOGF"; start; } ;;
-  *)          echo "usage: robot on|off|status|log [LINES]|run JOB"; exit 2 ;;
+  *)          echo "usage: robot on|off|status|log [LINES]|mail|run JOB"; exit 2 ;;
 esac

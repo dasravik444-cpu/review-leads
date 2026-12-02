@@ -703,7 +703,9 @@ class Outreach:
             if self.attachments:
                 ctx["attachment_note"] = tx.get("attachment_note_two" if len(self.attachments) > 1 else "attachment_note", "")
             subject = self.rules.subject_prefix + T.render(T.pick(e.get("subjects") or tx["subjects"], lead.key), ctx)
-            body = T.render(e.get("first") or tx["first"], ctx)
+            # Without the PDF (2 December 2026): the words that say what we do, when the campaign has them.
+            first = e.get("first_text_only") if not self.attachments and e.get("first_text_only") else None
+            body = T.render(first or e.get("first") or tx["first"], ctx)
             msg = build_message(sender_name=s.get("name", ""), sender_addr=addr, to=item["email"], subject=subject, body=body,
                                 attachments=self.attachments or None)
             if self.bcc:

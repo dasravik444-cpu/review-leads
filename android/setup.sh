@@ -167,7 +167,7 @@ main() {
     echo '# ar - Aurenflow India (AR): the robot for Indian businesses. ar alone = its status.'
     echo 'c="${1:-status}"; [ $# -gt 0 ] && shift'
     echo 'case "$c" in'
-    echo "  status|on|off|start|stop|log|logs|run) exec \"$PREFIX/bin/robot\" \"\$c\" \"\$@\" ;;"
+    echo "  status|on|off|start|stop|log|logs|mail|run) exec \"$PREFIX/bin/robot\" \"\$c\" \"\$@\" ;;"
     echo "  getkey|settings|check|leads|emails|import|update|move|report|robot|whatsapp) exec \"$PREFIX/bin/\$c\" \"\$@\" ;;"
     echo '  help|-h|--help|*)'
     echo '    echo "ar - Aurenflow India (AR), the robot for Indian businesses:"'
@@ -175,6 +175,7 @@ main() {
     echo '    echo "  ar on / ar off  switch it on / off      ar log   what it did"'
     echo '    echo "  ar emails --test-to you@gmail.com   one test e-mail to you"'
     echo '    echo "  ar report       e-mails per day and the replies to answer"'
+    echo '    echo "  ar mail         the 24-hour report to you now (tests the e-mails to you)"'
     echo '    echo "  ar whatsapp     today'"'"'s WhatsApp messages"'
     echo '    echo "  ar import       your PDF from Download      ar update   the newest version"'
     echo '    echo "  ar settings / ar check / ar move out / ar move in / ar getkey"'

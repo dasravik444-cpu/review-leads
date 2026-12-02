@@ -508,3 +508,18 @@ def test_send_alert_uses_the_next_gmail_account_when_the_first_cannot(tmp_path, 
     assert r.send_alert(s, "test", "body", sender_factory=Fake)
     assert tried == [("one@gmail.com", "one@gmail.com", "[AR] test"), ("two@gmail.com", "one@gmail.com", "[AR] test")]
     assert not r.send_alert({}, "test", "body", sender_factory=Fake)               # no Gmail set up: nothing
+
+
+def test_robot_mail_sends_the_24_hour_report_now_and_says_where(tmp_path, monkeypatch, capsys):
+    now = time.time()
+    r, settings, sent, send = owner_setup(tmp_path, monkeypatch, [now - 600])
+    monkeypatch.setattr(r, "read_settings", lambda: settings)
+    got = []
+    monkeypatch.setattr(r, "send_alert", lambda s, subject, body: got.append((subject, body)) or True)
+    r.save_status({"alerts": {"daily": "2099-01-01"}})              # today's report already sent: mail sends it again
+    assert r.mail_now() == 0
+    out = capsys.readouterr().out
+    assert "OUTREACH_NOTIFY_EMAIL in settings.txt: owner@gmail.com" in out and "Sent from: acc1@gmail.com" in out
+    assert got and got[0][0].startswith("last 24 hours: ") and "SENT: [AR] last 24 hours" in out and "Spam" in out
+    monkeypatch.setattr(r, "read_settings", lambda: {"MARKET": "in"})
+    assert r.mail_now() == 2 and "No Gmail account" in capsys.readouterr().out

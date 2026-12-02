@@ -79,7 +79,10 @@ DEFAULTS: dict = {
                   "new_account_plan": [],
                   # too many bounces: sending pauses this long, then starts afresh (judged on new e-mails only)
                   "bounce_pause_hours": 12, "pause_min_bounces": 3,
-                  "subjects": [], "first": "", "follow_ups": [], "footer": "", "attachment": ""},
+                  "subjects": [], "first": "", "follow_ups": [], "footer": "", "attachment": "",
+                  # first_text_only: the first e-mail's words when it goes without the PDF (pdf_off_accounts until
+                  # pdf_off_until, or  emails --no-pdf ); "" = the usual words
+                  "first_text_only": "", "pdf_off_accounts": [], "pdf_off_until": ""},
         # max_waiting_days: unsent messages of that many days stay waiting, each day's batch on top (1: one day's)
         "whatsapp": {"enabled": True, "start_per_day": 20, "step": 10, "step_every_days": 3, "max_per_day": 50,
                      "max_waiting_days": 1,

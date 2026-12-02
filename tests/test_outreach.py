@@ -823,16 +823,16 @@ def test_an_account_that_had_stopped_before_its_address_was_remembered_starts_th
     assert keep.get("sender_address") == stopped.get("sender_address") == "me@gmail.com"
 
 
-def test_a_new_account_in_india_starts_with_30_a_day_and_reaches_400_after_18_days():
+def test_a_new_account_in_india_starts_with_30_a_day_and_reaches_100_after_6_days():
     from leadgen.config import load_config
     from leadgen.outreach import plan as sending_plan
 
     e = load_config("config/in/outreach.toml")["outreach"]["email"]
     per_day = [round(sending_plan.allowed(e["new_account_plan"], e["plan_then"], 24 * (d + 1))
                      - sending_plan.allowed(e["new_account_plan"], e["plan_then"], 24 * d)) for d in range(20)]
-    assert per_day[:2] == [30, 30] and per_day[2] == 50 and per_day[16:18] == [330, 330] and per_day[18:] == [400, 400]
+    assert per_day[:6] == [30, 30, 50, 50, 75, 75] and set(per_day[6:]) == {100}   # 2 December 2026: 100 a day at most
     assert per_day == sorted(per_day)                                    # never more one day than the next
-    assert sending_plan.allowed(e["plan"], e["plan_then"], 24) > 300     # the usual plan: far faster on day 1
+    assert sending_plan.allowed(e["plan"], e["plan_then"], 24) == 100    # the usual plan: 100 on day 1 already
 
 
 def test_several_gmail_accounts_each_email_their_own_share_and_keep_their_own_tab(tmp_path):
@@ -1016,9 +1016,9 @@ def india_day(tmp_path, bounce_every: int):
     return store.scalar("SELECT COUNT(*) FROM sends WHERE status IN ('sent','invalid')", (), 0), store
 
 
-def test_india_settings_send_400_a_day_per_account_at_9_percent_bounces_but_stop_a_bad_batch(tmp_path):
+def test_india_settings_send_100_a_day_per_account_at_9_percent_bounces_but_stop_a_bad_batch(tmp_path):
     sent, store = india_day(tmp_path, 11)                       # ~9% bounce, as on 15 October 2026
-    assert sent == 400 and not float(store.get("paused_until", 0) or 0)
+    assert sent == 100 and not float(store.get("paused_until", 0) or 0)
     sent, store = india_day(tmp_path, 3)                        # a third of the addresses dead: the brake stops it
     assert sent <= 160 and float(store.get("paused_until", 0) or 0) > 0     # twice paused 12 hours: not 400
 
@@ -1144,6 +1144,7 @@ def test_india_e_mails_mention_the_ad_campaigns_and_have_words_for_the_new_kinds
     cfg = load_config("config/in/outreach.toml")
     cfg["sheets"]["leads_tab"] = "Leads"
     cfg["outreach"]["sender"].update(name="Ravik", phone="+91 90000 00000")      # a dummy number
+    cfg["outreach"]["email"]["plan"] = [[1, 50]]                         # all six in this one run (not 4 an hour)
     leads = [lead(1, "Step Up Dance Academy", email="hi@stepup.in", category="Coaching / Classes / School",
                   priority="High"),
              lead(2, "Prime Realty", email="hi@primerealty.in", category="Real estate agent", priority="High"),
@@ -1180,6 +1181,46 @@ def test_india_searches_every_kind_of_business_that_buys_ads_but_not_clinics():
     assert not on & {"dental", "health"}                                   # the medical clinic robot's
     us = {c["key"] for c in load_config("config/us/austin.toml")["categories"] if c.get("enabled", True)}
     assert not us & {"education", "realestate", "home", "fashion", "events"}  # the US campaigns as before
+
+
+def test_without_the_pdf_the_first_e_mail_says_what_we_do_for_that_business(tmp_path):
+    from leadgen.config import load_config
+    from leadgen.outreach.mailer import body_text
+
+    cfg = load_config("config/in/outreach.toml")
+    cfg["sheets"]["leads_tab"] = "Leads"
+    cfg["outreach"]["sender"].update(name="Ravik", phone="+91 90000 00000")
+    cfg["outreach"]["email"]["plan"] = [[1, 50]]
+    sess, client = sheet_with([lead(1, "Cult Gym", email="hi@cultgym.in", category="Gym / Fitness studio",
+                                    priority="High")])
+    store = OutreachStore(str(tmp_path / "o.sqlite"))
+    store.set("slow_start", False)
+    smtp = SmtpWorld()
+    runner(cfg, store, client, Clock(ts(2026, 12, 2, 11)), smtp, max_emails=1).run()       # no PDF given
+    (m,) = smtp.sent
+    text = body_text(m)
+    assert not list(m.iter_attachments()) and "attached" not in text
+    assert "What we can do for Cult Gym:" in text and "Ad campaigns on Google, Facebook, Instagram and WhatsApp" in text
+    assert "past members back" in text and "Google reviews from happy members" in text     # worded for a gym
+    assert "{" not in text and "₹" not in text and len(text) < 1400                          # short, no price
+
+
+def test_das_ravik002_sends_without_the_pdf_for_48_hours_only(monkeypatch):
+    import importlib.util
+    from pathlib import Path
+
+    monkeypatch.setenv("MARKET", "in")
+    spec = importlib.util.spec_from_file_location("local_run_t", Path(__file__).resolve().parent.parent / "scripts" / "local_run.py")
+    lr = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(lr)
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    ist = ZoneInfo("Asia/Kolkata")
+    assert lr.pdf_paused("das.ravik002@gmail.com", datetime(2026, 12, 3, 12, 0, tzinfo=ist))
+    assert lr.pdf_paused("Das.Ravik002@gmail.com ", datetime(2026, 12, 4, 2, 59, tzinfo=ist))
+    assert not lr.pdf_paused("das.ravik002@gmail.com", datetime(2026, 12, 4, 3, 0, tzinfo=ist))   # the PDF is back
+    assert not lr.pdf_paused("das.ravik008@gmail.com", datetime(2026, 12, 3, 12, 0, tzinfo=ist))  # the other: as before
 
 
 def test_india_first_email_has_the_international_wording_per_kind_of_business_and_its_one_brochure(tmp_path):
