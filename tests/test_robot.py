@@ -523,3 +523,22 @@ def test_robot_mail_sends_the_24_hour_report_now_and_says_where(tmp_path, monkey
     assert got and got[0][0].startswith("last 24 hours: ") and "SENT: [AR] last 24 hours" in out and "Spam" in out
     monkeypatch.setattr(r, "read_settings", lambda: {"MARKET": "in"})
     assert r.mail_now() == 2 and "No Gmail account" in capsys.readouterr().out
+
+
+def test_no_alarm_for_an_account_that_sent_its_full_day_and_waits(tmp_path, monkeypatch):
+    now = at(IST, 2026, 12, 2, 15, 0)
+    r, settings, sent, send = owner_setup(tmp_path, monkeypatch, [now - 4 * 3600])
+    from leadgen.outreach.store import OutreachStore
+
+    one = OutreachStore(str(tmp_path / "data" / "outreach-in.sqlite"))
+    for k in range(120):                               # 121 in the last 24 hours (a day of the old 400 plan)
+        one.conn.execute("INSERT INTO sends(email,lead_key,step,sent_at,day,status) VALUES(?,?,1,?,'d','sent')",
+                         (f"z{k}@y.in", f"z{k}", now - 20 * 3600))
+    one.conn.commit()
+    st = {"scheduler": {"started": now - 2 * 86400}, "jobs": {}, "alerts": {"daily": "2026-12-02"}}
+    monkeypatch.setattr(r, "email_settings", lambda *_: {"enabled": True, "max_per_24h": 100})
+    r.owner_checks(now, st, settings, send)
+    assert sent == []                                  # 4 quiet hours, but its 100 for the day are already out
+    monkeypatch.setattr(r, "email_settings", lambda *_: {"enabled": True, "max_per_24h": 400})
+    r.owner_checks(now, st, settings, send)
+    assert [s for s, _ in sent] == ["Gmail account 1 (acc1@gmail.com) has stopped sending"]

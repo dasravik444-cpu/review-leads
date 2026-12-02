@@ -529,10 +529,14 @@ def owner_checks(now: float, st: dict, settings: dict, send=None, force_daily: b
         others_end = max([float((recs.get(n) or {}).get("last_finished") or 0) for n in ("leads", "hunt", "update")]
                          + [float((st.get("scheduler") or {}).get("started") or 0)])
         n_accounts = len(gmail_accounts(settings))
+        cap = int(email_settings(m).get("max_per_24h") or 0)
         for i, db in enumerate(outreach_dbs(m)[:n_accounts], start=1):
             a, key = account_state(db), f"quiet:{i}"
             who = f"Gmail account {i}" + (f" ({a['address']})" if a["address"] else "")
-            if not busy and now - max(a["last"], others_end) > hours * 3600:
+            # An account that sent its full day's share (max_per_24h) waits by plan, not by fault (2 December 2026:
+            # the limit went from 400 to 100 while das.ravik002 had sent 309 in 24 hours).
+            at_cap = cap > 0 and day_numbers(db, now - 86400)["sent"] >= cap
+            if not busy and not at_cap and now - max(a["last"], others_end) > hours * 3600:
                 if now - float((alerts.get(key) or {}).get("at") or 0) < 12 * 3600:
                     continue
                 why = (f"The robot paused it until {fmt(a['paused_until'])}: {a['reason']}.\n"
