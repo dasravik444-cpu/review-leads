@@ -42,3 +42,14 @@ def current(plan: list, then: list | None, hours: float) -> tuple[int, float, in
         if start <= hours < start + length:
             return i, length, count
     return None
+
+
+def own_cap(cap: int, gmail_cap, cap_at, now: float, per_day: int = 2) -> int:
+    """The most one Gmail account may send in 24 hours: the campaign's max_per_24h, or less where Gmail itself said
+    "daily user sending limit exceeded" (5 December 2026: the new das.ravik008 was stopped after about 24 e-mails a
+    day, every day). Then the account stays a fifth below what it had sent (gmail_cap, kept by the engine) and may
+    send per_day more for every day since, until it reaches cap again."""
+    if not gmail_cap:
+        return cap
+    grown = int(gmail_cap) + int(per_day * max(0.0, (now - float(cap_at or now)) / 86400))
+    return min(cap, grown) if cap > 0 else grown

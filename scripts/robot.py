@@ -479,16 +479,18 @@ def send_alert(settings: dict, subject: str, body: str, sender_factory=None) -> 
 
 def account_state(db: Path) -> dict:
     """A Gmail account's last e-mail sent, its address and its pause, read from its memory without changing it."""
-    out = {"last": 0.0, "address": "", "paused_until": 0.0, "reason": ""}
+    out = {"last": 0.0, "address": "", "paused_until": 0.0, "reason": "", "gmail_cap": 0, "gmail_cap_at": 0.0}
     try:
         con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
         out["last"] = float(con.execute("SELECT MAX(sent_at) FROM sends WHERE status='sent'").fetchone()[0] or 0)
         meta = dict(con.execute("SELECT key, value FROM meta WHERE key IN "
-                                "('sender_address','paused_until','pause_reason')").fetchall())
+                                "('sender_address','paused_until','pause_reason','gmail_cap','gmail_cap_at')").fetchall())
         con.close()
         out["address"] = str(json.loads(meta.get("sender_address") or '""') or "")
         out["paused_until"] = float(json.loads(meta.get("paused_until") or "0") or 0)
         out["reason"] = str(json.loads(meta.get("pause_reason") or '""') or "")
+        out["gmail_cap"] = int(json.loads(meta.get("gmail_cap") or "0") or 0)
+        out["gmail_cap_at"] = float(json.loads(meta.get("gmail_cap_at") or "0") or 0)
     except (sqlite3.Error, ValueError, TypeError):
         pass
     return out
@@ -535,7 +537,10 @@ def owner_checks(now: float, st: dict, settings: dict, send=None, force_daily: b
             who = f"Gmail account {i}" + (f" ({a['address']})" if a["address"] else "")
             # An account that sent its full day's share (max_per_24h) waits by plan, not by fault (2 December 2026:
             # the limit went from 400 to 100 while das.ravik002 had sent 309 in 24 hours).
-            at_cap = cap > 0 and day_numbers(db, now - 86400)["sent"] >= cap
+            from leadgen.outreach.plan import own_cap
+
+            mine = own_cap(cap, a["gmail_cap"], a["gmail_cap_at"], now)      # less where Gmail set a lower limit
+            at_cap = mine > 0 and day_numbers(db, now - 86400)["sent"] >= mine
             if not busy and not at_cap and now - max(a["last"], others_end) > hours * 3600:
                 if now - float((alerts.get(key) or {}).get("at") or 0) < 12 * 3600:
                     continue
@@ -570,9 +575,16 @@ def owner_checks(now: float, st: dict, settings: dict, send=None, force_daily: b
             for k in tot:
                 tot[k] += d[k]
             positive += d["who"]
-            addr = account_state(db)["address"] or (accounts[i - 1][0] if i <= len(accounts) else "")
+            a = account_state(db)
+            addr = a["address"] or (accounts[i - 1][0] if i <= len(accounts) else "")
             rows.append(f"  Gmail account {i} ({addr}): {d['sent']} sent, {max(d['sent'] - d['bounced'], 0)} "
                         f"delivered, {d['bounced']} bounced, {d['replies']} replies, {d['positive']} positive")
+            if a["gmail_cap"]:
+                from leadgen.outreach.plan import own_cap
+
+                rows.append(f"    (Gmail allows this account fewer e-mails for now: AR keeps it to about "
+                            f"{own_cap(int(email_settings(m).get('max_per_24h') or 0), a['gmail_cap'], a['gmail_cap_at'], now)}"
+                            " a day, 2 more each day)")
         delivered = max(tot["sent"] - tot["bounced"], 0)
         lines = [f"AR (Aurenflow India), the last 24 hours ({fmt(since)} - {fmt(now)}, India time):", "",
                  f"  E-mails sent:        {tot['sent']}",

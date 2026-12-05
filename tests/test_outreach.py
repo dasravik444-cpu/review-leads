@@ -1248,3 +1248,38 @@ def test_india_first_email_has_the_international_wording_per_kind_of_business_an
     for text in (salon, gym, cafe):
         assert "I've attached a two-page overview (PDF)" in text and '"yes"' in text
         assert "{" not in text and "₹" not in text and "Not interested? Reply \"no\"" in text
+
+
+def test_after_gmails_daily_limit_an_account_stays_a_fifth_below_it_and_grows_back_slowly(tmp_path):
+    from leadgen.outreach.plan import own_cap
+
+    sent_ok = []
+
+    def fail(msg):
+        if len(sent_ok) >= 24:                     # Gmail lets this new account send 24 a day (das.ravik008, Dec 2026)
+            return smtplib.SMTPDataError(550, b"5.4.5 Daily user sending limit exceeded.")
+        sent_ok.append(msg["To"])
+    sess, client = sheet_with(plan_leads(80))
+    smtp, clock = SmtpWorld(fail=fail), Clock(ts(2026, 12, 3, 10))
+    store = OutreachStore(str(tmp_path / "o.sqlite"))
+    runner(plan_cfg(plan=[[1, 60]], max_per_24h=100, max_per_run=50), store, client, clock, smtp).run()
+    assert len(sent_ok) == 24 and store.get("gmail_cap") == 19 and float(store.get("paused_until")) > clock.t
+    assert own_cap(100, 19, clock.t, clock.t) == 19 and own_cap(100, 19, clock.t, clock.t + 3 * 86400) == 25
+    assert own_cap(100, 0, 0, clock.t) == 100 and own_cap(20, 19, clock.t, clock.t + 9 * 86400) == 20
+    # the next day, after the pause: never more than Gmail's share again
+    sent_ok.clear()
+    clock.t = ts(2026, 12, 4, 10, 30)
+    runner(plan_cfg(plan=[[1, 60]], max_per_24h=100, max_per_run=50), store, client, clock, smtp).run()
+    assert 0 < len(sent_ok) <= 21 and float(store.get("paused_until") or 0) < clock.t      # 19 + 2 a day: no new pause
+
+
+def test_a_companys_desk_passing_our_mail_on_is_not_a_yes():
+    from leadgen.outreach.classify import classify_reply
+
+    cartier = ("Dear Mr. Aurenflow, Thank you for your interest in Maison Cartier and for sharing your proposal with us. "
+               "We want to assure you that your proposal has been carefully forwarded to the relevant department for "
+               "their thorough review. Should it align with the current priorities, they will be in touch with you.")
+    nestle = ("Thank you for contacting us. We have forwarded your request to our concerned department. In case the "
+              "team is interested to participate, they will get in touch with you.")
+    assert classify_reply("Re: x", cartier) == "auto" and classify_reply("Re: x", nestle) == "auto"
+    assert classify_reply("Re: x", "Yes, send the details. I have forwarded it to our marketing team too.") == "positive"

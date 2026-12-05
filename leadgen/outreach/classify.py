@@ -30,7 +30,10 @@ AUTO_TEXT = re.compile(           # strong: only machines write this
     r"\s+your\s+(experience|interaction)|your\s+opinion\s+matters|(customer|guest)\s+(satisfaction|feedback)\s+survey|csat"
     r"|(ticket|case|complaint|reference)\s*(id|no\.?|number|#)\s*[:#]?\s*\w*\d|your\s+(ticket|case|request|query)\s+"
     r"(has\s+been|is\s+being|was)\s+(created|registered|logged|received|raised)|out\s+of\s+(the\s+)?office"
-    r"|on\s+leave\s+(till|until|from))", re.I)
+    r"|on\s+leave\s+(till|until|from)"
+    # a company's desk passing it on (5 December 2026: Cartier's and Nestle's answers counted as interested)
+    r"|(been|have|has)\s+(carefully\s+|duly\s+)?forwarded\s+(it\s+|this\s+|your\s+\w+\s+)?to\s+(the\s+|our\s+)?"
+    r"(relevant|concerned|appropriate|respective)\s+(department|team|person)s?)", re.I)
 AUTO_WEAK = re.compile(           # weak: a machine's usual words, but a polite person may write them too
     r"(thank\s+you\s+for\s+(writing|contacting|reaching\s+out|getting\s+in\s+touch|your\s+(e-?mail|mail|message|enquiry|"
     r"inquiry|query|request))|we\s+(have\s+)?received\s+your|(shall|will)\s+(get\s+back|revert|respond)\s+(to\s+you\s+)?"

@@ -411,7 +411,7 @@ class Outreach:
         if was:
             self.store.set("slow_start", True)
         if was and was != "-":
-            for key in ("plan_started", "plan_sig", "imap_last_uid", "imap_uidvalidity"):
+            for key in ("plan_started", "plan_sig", "imap_last_uid", "imap_uidvalidity", "gmail_cap", "gmail_cap_at"):
                 self.store.set(key, None)
             self.store.set("paused_until", 0)
             self.notes.append(f"new Gmail address {addr} (was {was}): it starts slowly again (the plan for new "
@@ -448,7 +448,8 @@ class Outreach:
 
     def _left_in_24h(self) -> int:
         """Gmail stops an account for a day at about 500 e-mails in 24 hours (follow-ups count): never near that."""
-        cap = int(self.o["email"].get("max_per_24h") or 0)
+        cap = sending_plan.own_cap(int(self.o["email"].get("max_per_24h") or 0), self.store.get("gmail_cap"),
+                                   self.store.get("gmail_cap_at"), self.now())
         if cap <= 0:
             return 10**9
         sent = self.store.scalar("SELECT COUNT(*) FROM sends WHERE sent_at>=? AND status IN ('sent','invalid')",
@@ -767,6 +768,11 @@ class Outreach:
                         self._pause(1, f"{bounces_today} addresses bounced today")
                         break
                 elif res.status in ("limit", "blocked"):
+                    if res.status == "limit":       # Gmail's own limit for this account: stay a fifth below it
+                        n = self.store.scalar("SELECT COUNT(*) FROM sends WHERE sent_at>=? AND status IN ('sent','invalid')",
+                                              (self.now() - 86400,), 0)
+                        self.store.set("gmail_cap", max(5, int(n * 0.8)))
+                        self.store.set("gmail_cap_at", self.now())
                     days = 1 if res.status == "limit" else 2
                     self._pause(days, f"Gmail said: {res.code} {res.detail[:150]}")
                     break

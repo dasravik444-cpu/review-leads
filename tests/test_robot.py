@@ -542,3 +542,21 @@ def test_no_alarm_for_an_account_that_sent_its_full_day_and_waits(tmp_path, monk
     monkeypatch.setattr(r, "email_settings", lambda *_: {"enabled": True, "max_per_24h": 400})
     r.owner_checks(now, st, settings, send)
     assert [s for s, _ in sent] == ["Gmail account 1 (acc1@gmail.com) has stopped sending"]
+
+
+def test_no_daily_alarm_for_an_account_kept_below_gmails_own_limit(tmp_path, monkeypatch):
+    now = at(IST, 2026, 12, 5, 15, 0)
+    r, settings, sent, send = owner_setup(tmp_path, monkeypatch, [now - 4 * 3600])
+    from leadgen.outreach.store import OutreachStore
+
+    one = OutreachStore(str(tmp_path / "data" / "outreach-in.sqlite"))
+    for k in range(19):                                # 20 in 24 hours: Gmail's share for this account, reached
+        one.conn.execute("INSERT INTO sends(email,lead_key,step,sent_at,day,status) VALUES(?,?,1,?,'d','sent')",
+                         (f"z{k}@y.in", f"z{k}", now - 10 * 3600))
+    one.set("gmail_cap", 19)
+    one.set("gmail_cap_at", now - 3600)
+    one.conn.commit()
+    monkeypatch.setattr(r, "email_settings", lambda *_: {"enabled": True, "max_per_24h": 100})
+    r.owner_checks(now, {"scheduler": {"started": now - 2 * 86400}, "jobs": {}, "alerts": {"daily": "2026-12-05"}},
+                   settings, send)
+    assert sent == []                                  # waiting by plan, not stopped
