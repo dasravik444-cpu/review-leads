@@ -182,6 +182,7 @@ class Outreach:
                 self.notes.append(problem)
                 return 1, self._summary("not started")
             self._new_address()
+            self._gmail_cap_from_pause()
         sheet = None
         if self.use_sheet:
             if self.client is None:
@@ -419,6 +420,17 @@ class Outreach:
         elif slow is None:
             self.store.set("slow_start", False)
         self.store.set("sender_address", addr)
+
+    def _gmail_cap_from_pause(self) -> None:
+        """An account paused for Gmail's daily limit before AR kept such limits (5 December 2026: das.ravik008, 24 a
+        day) learns its share from that pause now, instead of hitting the limit once more."""
+        if self.store.get("gmail_cap") or "daily user sending limit" not in str(self.store.get("pause_reason") or "").lower():
+            return
+        n = self.store.scalar("SELECT COUNT(*) FROM sends WHERE sent_at>=? AND status IN ('sent','invalid')",
+                              (self.now() - 86400,), 0)
+        if n:
+            self.store.set("gmail_cap", max(5, int(n * 0.8)))
+            self.store.set("gmail_cap_at", self.now())
 
     def _plan(self) -> list:
         """The sending plan of this account: the slower one while it is a new account, else [outreach.email] plan."""

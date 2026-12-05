@@ -349,6 +349,15 @@ def test_before_a_job_the_robot_waits_for_the_internet_to_come_back(tmp_path, mo
     r.run_job(r.jobs({})["hunt"], {})
     rec = r.load_status()["jobs"]["hunt"]
     assert not ran and rec["result"].startswith("failed: no internet connection") and rec["fails"] == 1
+    # without internet: again in 30 minutes, 6 times (5 December 2026: the tablet offline from ~4:30 to 5:40)
+    assert 29 * 60 < rec["retry_at"] - time.time() <= 30 * 60
+    for _ in range(5):
+        r.run_job(r.jobs({})["hunt"], {})
+    rec = r.load_status()["jobs"]["hunt"]
+    assert rec["fails"] == 6 and "again at" in rec["result"]
+    r.run_job(r.jobs({})["hunt"], {})
+    rec = r.load_status()["jobs"]["hunt"]
+    assert rec["fails"] == 0 and rec["last_started"]                # given up after 3 hours: tomorrow's time
 
 
 def test_status_shows_the_sending_plan_and_each_gmail_account(tmp_path, monkeypatch):

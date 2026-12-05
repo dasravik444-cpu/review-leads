@@ -80,6 +80,7 @@ LEAD_MINUTES = {"in": 180, "us": 60}
 # it waits for its next time; before each job the robot waits up to 10 minutes for a lost internet connection.
 RETRY_JOBS, RETRIES, RETRY_MINUTES = ("leads", "hunt", "emails", "update"), 3, 10
 NETWORK_WAIT_MINUTES = 10
+OFFLINE_RETRIES, OFFLINE_RETRY_MINUTES = 6, 30    # no internet: again every 30 minutes, 6 times
 # The lead jobs' times (India time), out of the way of the market's e-mail hours.
 # India: the lead search at night (01:00, up to about 3 hours, then the e-mail hunt), so new leads are in the Sheet
 # before the first e-mails at 07:05.
@@ -407,10 +408,13 @@ def run_job(job: Job, settings: dict, should_stop=lambda: False, serving: bool =
             rec["retry_at"] = time.time() + 300   # a job started by hand holds the lock: again in 5 minutes
         elif result.startswith("stopped (robot off)"):
             rec.update(result="stopped (robot off) - runs again when on", retry_at=0)   # the slot stays due
-        elif job.name in RETRY_JOBS and result.startswith("failed") and rec.get("fails", 0) < RETRIES and \
+        elif job.name in RETRY_JOBS and result.startswith("failed") and \
+                rec.get("fails", 0) < (OFFLINE_RETRIES if "internet" in result else RETRIES) and \
                 (job.name != "update" or "git pull" in result or "internet" in result):
-            # Not a whole day lost to a short outage: the slot stays due and the job runs again in 10 minutes
-            again = time.time() + RETRY_MINUTES * 60
+            # Not a whole day lost to a short outage: the slot stays due and the job runs again in 10 minutes - or,
+            # without internet, every 30 minutes for 3 hours (5 December 2026: the tablet's internet was gone from
+            # about 4:30 to 5:40 most mornings, and the e-mail hunt gave up after its three tries 10 minutes apart).
+            again = time.time() + (OFFLINE_RETRY_MINUTES if "internet" in result else RETRY_MINUTES) * 60
             rec.update(result=f"{result[:60]} - again at {fmt(again)[-5:]}", retry_at=again, fails=rec.get("fails", 0) + 1)
         else:
             rec.update(last_started=now, last_finished=time.time(), result=result, retry_at=0, fails=0)

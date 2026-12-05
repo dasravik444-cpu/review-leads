@@ -1283,3 +1283,17 @@ def test_a_companys_desk_passing_our_mail_on_is_not_a_yes():
               "team is interested to participate, they will get in touch with you.")
     assert classify_reply("Re: x", cartier) == "auto" and classify_reply("Re: x", nestle) == "auto"
     assert classify_reply("Re: x", "Yes, send the details. I have forwarded it to our marketing team too.") == "positive"
+
+
+def test_an_account_paused_for_gmails_limit_before_learns_its_share_from_that_pause(tmp_path):
+    sess, client = sheet_with(plan_leads(40))
+    clock = Clock(ts(2026, 12, 5, 19))
+    store = OutreachStore(str(tmp_path / "o.sqlite"))
+    for k in range(24):                                 # 24 sent today, then Gmail's limit (the version before)
+        store.conn.execute("INSERT INTO sends(email,lead_key,step,sent_at,day,status) VALUES(?,?,1,?,'d','sent')",
+                           (f"x{k}@y.in", f"x{k}", clock.t - 8 * 3600))
+    store.conn.commit()
+    store.set("paused_until", ts(2026, 12, 6, 0, 5))
+    store.set("pause_reason", "Gmail said: 550 5.4.5 Daily user sending limit exceeded.")
+    runner(plan_cfg(), store, client, clock, SmtpWorld()).run()
+    assert store.get("gmail_cap") == 19
