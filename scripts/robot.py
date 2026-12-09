@@ -433,6 +433,7 @@ def run_job(job: Job, settings: dict, should_stop=lambda: False, serving: bool =
 #     such e-mail by 9 = AR or the tablet is down (it cannot write while it is off): open Termux and type  ar on .
 # ROBOT_ALERTS=no / ROBOT_DAILY_REPORT=no in settings.txt switch them off; ROBOT_ALERT_HOURS changes the 3 hours.
 ALERT_QUIET_HOURS = 3
+PACING_ALERT_HOURS = 8         # quiet, but its runs are ok and it is not paused: probably pacing itself
 GAP_MINUTES = 30
 DAILY_REPORT_HOUR = 8          # the owner's time (1 December 2026)
 CHECK_EVERY_S = 15 * 60
@@ -545,7 +546,12 @@ def owner_checks(now: float, st: dict, settings: dict, send=None, force_daily: b
 
             mine = own_cap(cap, a["gmail_cap"], a["gmail_cap_at"], now)      # less where Gmail set a lower limit
             at_cap = mine > 0 and day_numbers(db, now - 86400)["sent"] >= mine
-            if not busy and not at_cap and now - max(a["last"], others_end) > hours * 3600:
+            # A quiet account whose e-mail runs report ok and that is not paused is pacing itself (a small daily
+            # share, e.g. das.ravik008's): only after 8 hours is that worth an e-mail (9 December 2026: the owner got
+            # a "stopped sending" with "last run: ok" almost every day). A failed run or a pause: after `hours`.
+            ok_run = str((recs.get("emails") or {}).get("result") or "").startswith("ok") and a["paused_until"] <= now
+            wait_h = max(hours, PACING_ALERT_HOURS) if ok_run else hours
+            if not busy and not at_cap and now - max(a["last"], others_end) > wait_h * 3600:
                 if now - float((alerts.get(key) or {}).get("at") or 0) < 12 * 3600:
                     continue
                 why = (f"The robot paused it until {fmt(a['paused_until'])}: {a['reason']}.\n"

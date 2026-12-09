@@ -569,3 +569,21 @@ def test_no_daily_alarm_for_an_account_kept_below_gmails_own_limit(tmp_path, mon
     r.owner_checks(now, {"scheduler": {"started": now - 2 * 86400}, "jobs": {}, "alerts": {"daily": "2026-12-05"}},
                    settings, send)
     assert sent == []                                  # waiting by plan, not stopped
+
+
+def test_a_quiet_account_whose_runs_are_ok_is_reported_only_after_8_hours(tmp_path, monkeypatch):
+    now = at(IST, 2026, 12, 9, 15, 0)
+    r, settings, sent, send = owner_setup(tmp_path, monkeypatch, [now - 4 * 3600])
+    st = {"scheduler": {"started": now - 2 * 86400}, "jobs": {"emails": {"result": "ok"}},
+          "alerts": {"daily": "2026-12-09"}}
+    r.owner_checks(now, st, settings, send)
+    assert sent == []                                  # 4 quiet hours, runs ok, no pause: pacing itself
+    st["jobs"]["emails"]["result"] = "failed: no internet connection - again at 15:10"
+    r.owner_checks(now, st, settings, send)
+    assert [s for s, _ in sent] == ["Gmail account 1 (acc1@gmail.com) has stopped sending"]   # a failure: at 3 hours
+    sent.clear()
+    (tmp_path / "b").mkdir()
+    r2, settings2, sent2, send2 = owner_setup(tmp_path / "b", monkeypatch, [now - 9 * 3600])
+    r2.owner_checks(now, {"scheduler": {"started": now - 2 * 86400}, "jobs": {"emails": {"result": "ok"}},
+                          "alerts": {"daily": "2026-12-09"}}, settings2, send2)
+    assert [s for s, _ in sent2] == ["Gmail account 1 (acc1@gmail.com) has stopped sending"]  # ok but 9 hours: tell
