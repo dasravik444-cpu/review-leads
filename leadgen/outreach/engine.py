@@ -23,7 +23,9 @@ from ..sheets import SheetsClient, SheetsError
 from ..util import fmt_local, get_logger, jdump, local_now
 from . import plan as sending_plan
 from . import templates as T
-from .classify import snippet
+from ..enrich.emails import ROLE_LOCALS
+from ..quality import is_chain
+from .classify import bounce_reason, snippet
 from .inbox import GmailInbox
 from .leads import (FREE_MAIL, STATUS_BOUNCED, STATUS_DONE, STATUS_EMAILED, STATUS_FOLLOWUP, STATUS_INTERESTED,
                     STATUS_LETTER_QUEUED, STATUS_LETTER_SENT, STATUS_OPTED_IN, STATUS_OPTED_OUT, STATUS_REPLIED,
@@ -35,6 +37,32 @@ from .whatsapp import LETTER_CODES, REASONS, ads_library_link, result_code, wa_l
 log = get_logger("outreach")
 DAY_NAMES = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 PRIORITY_RANK = {"high": 0, "medium": 1, "low": 2}
+AUTO_REPLY_SECONDS = 120        # a "reply" within 2 minutes of our e-mail is a machine's (the relaunch, 11 Dec 2026)
+PDF_REPLY = """{greeting}
+
+Thank you! Here is the 2-page overview (PDF, attached). Would a 10-minute call this week suit you? Just reply with a good time, or WhatsApp me on {sender_phone}.
+
+{sender_first}
+{footer}"""
+
+
+def _skip_inbox(local: str, skip: list) -> bool:
+    """[outreach.email] skip_inboxes: inboxes no owner reads ("support", "customer.service2" ...): the local part,
+    without dots, dashes and digits at the end, is one of them."""
+    core = re.sub(r"[._-]?\d+$", "", (local or "").lower()).replace(".", "").replace("-", "").replace("_", "")
+    return any(core == re.sub(r"[._-]", "", str(x).lower()) for x in skip or [])
+
+
+def _not_a_fit(name: str, words: list) -> bool:
+    """[outreach.email] skip_name_words: a word in the business's name that says it is no local business that buys
+    from us (suppliers, wholesalers, traders, franchises ...); a trailing * matches any ending."""
+    low = (name or "").lower()
+    for w in words or []:
+        w = str(w).lower().strip()
+        pat = re.escape(w[:-1]) + r"\w*" if w.endswith("*") else re.escape(w)
+        if w and re.search(r"\b" + pat + r"\b", low):
+            return True
+    return False
 REPLY_LABEL = {"positive": "Interested", "negative": "Not interested", "other": "Replied"}
 NEXT_STEP = {"positive": "Send the free preview (WhatsApp link) and call them",
              "negative": "Removed - they will not be contacted again",
@@ -118,7 +146,8 @@ class Outreach:
         self.notes: list[str] = []
         self.code = 0
         self.stats = {"new": 0, "followups": 0, "bounces": 0, "positive": 0, "negative": 0, "other": 0,
-                      "wa_queued": 0, "wa_done": 0, "planned": 0, "letters_queued": 0, "not_emailed_by_rule": 0}
+                      "wa_queued": 0, "wa_done": 0, "planned": 0, "letters_queued": 0, "not_emailed_by_rule": 0,
+                      "not_a_fit": 0}
         self.letter_rows: list[list] = []
         self.status_updates: dict[str, str] = {}
         self.new_replies: list[dict] = []
@@ -318,6 +347,7 @@ class Outreach:
                 self.code = max(self.code, 2)
             return
         now, today = self.now(), self._today()
+        yes_pdf: list = []                  # they said yes: the 2-page overview goes to them (after the records)
         with self.store.tx():
             for ev in events:
                 t = self.store.thread(ev.email)
@@ -326,13 +356,19 @@ class Outreach:
                     if t and t["stage"] != "bounced":
                         self.store.conn.execute("UPDATE threads SET stage='bounced', next_due=NULL, updated_at=? WHERE email=?",
                                                 (now, ev.email))
+                        why = {"blocked": "bounce: blocked as spam/policy (5.7.x)", "not_found": "bounce: address not found"}
                         self.store.conn.execute("INSERT INTO sends(email,lead_key,step,sent_at,day,status,error) VALUES(?,?,?,?,?,?,?)",
-                                                (ev.email, t["lead_key"], t["step"], now, today, "bounced", "bounce message"))
-                        self.store.suppress(ev.email, "email", "bounced (address does not exist)", "bounce")
+                                                (ev.email, t["lead_key"], t["step"], now, today, "bounced",
+                                                 why.get(bounce_reason(ev.text), "bounce message")))
+                        self.store.suppress(ev.email, "email", "bounced (" + why.get(bounce_reason(ev.text), "bounce message")
+                                            .removeprefix("bounce: ") + ")", "bounce")
                         self.stats["bounces"] += 1
                         self._set_status(lead, STATUS_BOUNCED)
                     continue
                 if ev.reply_kind == "auto" or t is None:
+                    continue
+                # Within 2 minutes of our e-mail no person has read and answered it (the relaunch, 11 December 2026).
+                if ev.at and t["last_sent"] and 0 <= ev.at - float(t["last_sent"]) < AUTO_REPLY_SECONDS:
                     continue
                 stage = "opted_out" if ev.reply_kind == "negative" else "replied"
                 self.store.conn.execute("UPDATE threads SET stage=?, next_due=NULL, reply_kind=?, reply_at=?, reply_snippet=?, updated_at=? "
@@ -347,12 +383,48 @@ class Outreach:
                 elif ev.reply_kind == "positive":
                     self._set_status(lead, STATUS_INTERESTED)
                     self._queue_opted_in(lead, t)
+                    yes_pdf.append((t, lead))
                 else:
                     self._set_status(lead, STATUS_REPLIED)
                 self.new_replies.append({"email": ev.email, "kind": ev.reply_kind, "text": ev.text, "lead": lead,
                                          "lead_key": t["lead_key"], "lead_id": t["lead_id"], "business": t["business"]})
             self.store.set("imap_last_uid", last_uid)
             self.store.set("imap_uidvalidity", validity)
+        for t, lead in yes_pdf:
+            self._send_overview(t, lead)
+
+    def _send_overview(self, t, lead: Lead | None) -> None:
+        """A yes to "Shall I send the 2-page overview?": the PDF goes to them, once, in the same conversation (the
+        relaunch, 11 December 2026: the PDF only to people who say yes)."""
+        e = self.o["email"]
+        if not (self.live and self.sender and self.attachments and e.get("pdf_on_yes", True)):
+            return
+        key = f"overview_sent:{t['email']}"
+        if self.store.get(key):
+            return
+        s = self.o["sender"]
+        ctx = T.context(lead or self._stub(t), self.o, self.lang)
+        body = T.render(e.get("pdf_reply") or PDF_REPLY, ctx)
+        subject = t["subject"] if (t["subject"] or "").lower().startswith("re:") else f"Re: {t['subject']}"
+        ids = self.store.msgids(t)
+        msg = build_message(sender_name=s.get("name", ""), sender_addr=self.sender.address, to=t["email"],
+                            subject=subject, body=body, in_reply_to=ids[-1] if ids else "", references=ids,
+                            attachments=self.attachments)
+        try:
+            res = self.sender.send(msg)
+            self.sender.close()
+        except Exception as exc:  # noqa: BLE001 - a failed PDF must never stop the run; tried again next run
+            self.notes.append(f"could not send the overview to {t['email']}: {type(exc).__name__}: {exc}"[:200])
+            return
+        if res.ok:
+            self.store.set(key, self.now())
+            with self.store.tx():
+                self.store.conn.execute("INSERT INTO sends(email,lead_key,step,msgid,sent_at,day,status) VALUES(?,?,?,?,?,?,?)",
+                                        (t["email"], t["lead_key"], t["step"], msg["Message-ID"], self.now(),
+                                         self._today(), "sent"))
+            self.notes.append(f"2-page overview sent to {t['email']} (they said yes)")
+        else:
+            self.notes.append(f"the overview to {t['email']} was not sent ({res.status}) - tried again next run")
 
     def _queue_opted_in(self, lead: Lead | None, t) -> None:
         """They said yes by e-mail: put their mobile at the top of today's WhatsApp queue."""
@@ -645,7 +717,15 @@ class Outreach:
         rule = self.rules.cold_email
         # Addresses on the business's own website now first (they bounce least), then open data, web search, and
         # last those only an old copy of the website showed (the most likely to be gone).
-        for lead in sorted(self.leads, key=lambda ld: (0 if ld.opted_in else 1, ld.email_rank, self._score(ld))):
+        # The relaunch (11 December 2026): Kolkata (and the cities near it) first, then a named owner or manager.
+        first = [str(c).strip().lower() for c in e.get("first_cities") or [] if str(c).strip()]
+        chains = list(self.cfg["filters"].get("exclude_chains") or []) + list(e.get("skip_names") or [])
+
+        def city_rank(ld: Lead) -> int:
+            where = f"{ld.lead_id} {ld.area} {getattr(ld, 'address', '')}".lower()
+            return 0 if any(where.startswith(c) or c in where for c in first) else 1
+        for lead in sorted(self.leads, key=lambda ld: (0 if ld.opted_in else 1, city_rank(ld), 0 if ld.person else 1,
+                                                       ld.email_rank, self._score(ld))):
             if len(out) >= n:
                 break
             if self.lane and lead_lane(lead, self.lane[1]) != self.lane[0]:
@@ -658,6 +738,10 @@ class Outreach:
                 continue
             if lead.objects_to_advertising and not lead.opted_in:
                 continue            # its website says it does not want advertising
+            # Chains, big brands, franchises and suppliers: their head office or nobody decides (the relaunch).
+            if not lead.opted_in and (is_chain(lead.business, chains) or _not_a_fit(lead.business, e.get("skip_name_words"))):
+                self.stats["not_a_fit"] += 1
+                continue
             # The country's rules for e-mailing a business that has not asked to hear from us (docs/COMPLIANCE.md).
             if not lead.opted_in and (rule == "consent_only" or (rule == "companies_only" and not lead.is_company)):
                 self.stats["not_emailed_by_rule"] += 1
@@ -667,6 +751,9 @@ class Outreach:
             # Guessed addresses are never used where consent may only be inferred from a published address (AU).
             guessed_ok = e["include_unverified"] and rule != "published_role"
             pool = lead.emails + (lead.unverified_emails if guessed_ok else [])
+            # Helpdesk inboxes nobody who decides reads are skipped; a person's own address before info@ / contact@.
+            pool = [a for a in pool if lead.opted_in or not _skip_inbox(a.split("@")[0], e.get("skip_inboxes"))]
+            pool.sort(key=lambda a: 1 if a.split("@")[0].lower() in ROLE_LOCALS else 0)
             for addr in pool:
                 dom = email_domain(addr)
                 if addr in used_emails or blocked(addr, "@" + dom):
@@ -713,14 +800,17 @@ class Outreach:
         tx = T.texts(self.lang)
         addr = self.sender.address if self.sender else "you@example.com"
         if item["kind"] == "new":
-            if self.attachments:
-                ctx["attachment_note"] = tx.get("attachment_note_two" if len(self.attachments) > 1 else "attachment_note", "")
+            # pdf_on_first = false (the relaunch, 11 December 2026): first e-mails without the PDF; it goes to those
+            # who say yes (_send_overview).
+            atts = self.attachments if e.get("pdf_on_first", True) else []
+            if atts:
+                ctx["attachment_note"] = tx.get("attachment_note_two" if len(atts) > 1 else "attachment_note", "")
             subject = self.rules.subject_prefix + T.render(T.pick(e.get("subjects") or tx["subjects"], lead.key), ctx)
             # Without the PDF (2 December 2026): the words that say what we do, when the campaign has them.
-            first = e.get("first_text_only") if not self.attachments and e.get("first_text_only") else None
+            first = e.get("first_text_only") if not atts and e.get("first_text_only") else None
             body = T.render(first or e.get("first") or tx["first"], ctx)
             msg = build_message(sender_name=s.get("name", ""), sender_addr=addr, to=item["email"], subject=subject, body=body,
-                                attachments=self.attachments or None)
+                                attachments=atts or None)
             if self.bcc:
                 msg["Bcc"] = self.bcc   # smtplib sends it to this address too and removes the header
             return msg
@@ -810,6 +900,11 @@ class Outreach:
         lead, addr = item["lead"], item["email"]
         msgid = msg["Message-ID"]
         status = {"sent": "sent", "invalid": "invalid"}.get(res.status, "failed")
+        if res.status == "blocked":     # Gmail refused to send it (5.7.x): counted in the report, tried again later
+            with self.store.tx():
+                self.store.conn.execute("INSERT INTO sends(email,lead_key,step,msgid,sent_at,day,status,error) VALUES(?,?,?,?,?,?,?,?)",
+                                        (addr, lead.key, item["step"], msgid, now, today, "blocked", f"{res.code} {res.detail}"[:300]))
+            return
         if status == "failed":
             return       # nothing changed; the same e-mail is tried again in a later run
         fu = self.o["email"]["follow_up_days"]

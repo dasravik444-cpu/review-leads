@@ -10,7 +10,7 @@ import imaplib
 import re
 from dataclasses import dataclass
 from email import policy
-from email.utils import parseaddr
+from email.utils import parseaddr, parsedate_to_datetime
 
 from ..util import get_logger
 from .classify import bounced_addresses, classify_reply, is_bounce, new_text
@@ -29,6 +29,7 @@ class InboxEvent:
     reply_kind: str = ""  # positive | negative | other | auto (for replies)
     text: str = ""
     uid: int = 0
+    at: float = 0.0       # when it was written (its Date header), for replies; 0 if unknown
 
 
 def _headers(raw: bytes) -> dict:
@@ -185,7 +186,11 @@ class GmailInbox:
             hits = bounced_addresses(h, body, known_emails)
             if not hits and thread_email:
                 hits = {thread_email}
-            return [InboxEvent("bounce", e, uid=uid) for e in sorted(hits)]
+            return [InboxEvent("bounce", e, text=body[:3000], uid=uid) for e in sorted(hits)]
         # every header of the message (helpdesk systems mark theirs), not only the few read to find it
         kind = classify_reply(subject, body, {**{k.lower(): str(v) for k, v in msg.items()}, **h})
-        return [InboxEvent("reply", thread_email, kind, new_text(body), uid)]
+        try:
+            at = parsedate_to_datetime(h.get("date") or msg.get("date") or "").timestamp()
+        except (TypeError, ValueError, IndexError):
+            at = 0.0
+        return [InboxEvent("reply", thread_email, kind, new_text(body), uid, at)]

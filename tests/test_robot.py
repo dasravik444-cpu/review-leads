@@ -587,3 +587,24 @@ def test_a_quiet_account_whose_runs_are_ok_is_reported_only_after_8_hours(tmp_pa
     r2.owner_checks(now, {"scheduler": {"started": now - 2 * 86400}, "jobs": {"emails": {"result": "ok"}},
                           "alerts": {"daily": "2026-12-09"}}, settings2, send2)
     assert [s for s, _ in sent2] == ["Gmail account 1 (acc1@gmail.com) has stopped sending"]  # ok but 9 hours: tell
+
+
+def test_the_report_shows_gmail_blocks_apart_and_the_7_day_reply_rate_against_5_percent(tmp_path, monkeypatch):
+    now = at(IST, 2026, 12, 12, 8, 5)
+    r, settings, sent, send = owner_setup(tmp_path, monkeypatch, [now - 600])
+    from leadgen.outreach.store import OutreachStore
+
+    one = OutreachStore(str(tmp_path / "data" / "outreach-in.sqlite"))
+    rows = [("sent", 1, None, 2 * 86400)] * 39 + [("bounced", 1, "bounce: address not found", 3600),
+                                                  ("bounced", 1, "bounce: blocked as spam/policy (5.7.x)", 3600),
+                                                  ("blocked", 1, "550 5.7.1 rejected", 3600)]
+    for k, (status, step, err, ago) in enumerate(rows):
+        one.conn.execute("INSERT INTO sends(email,lead_key,step,sent_at,day,status,error) VALUES(?,?,?,?,'d',?,?)",
+                         (f"x{k}@y.in", f"k{k}", step, now - ago, status, err))
+    one.conn.execute("INSERT INTO replies(email,lead_key,kind,received_at) VALUES('a@b.in','k','other',?)", (now - 86400,))
+    one.conn.commit()
+    r.owner_checks(now, {"scheduler": {"started": now - 86400}, "jobs": {}, "alerts": {}}, settings, send)
+    body = sent[0][1]
+    assert "Bounced:             2   (address not found: 1)" in body
+    assert "Blocked by Gmail:    2" in body
+    assert "Reply rate, last 7 days: 2.5% (1 replies from 40 businesses e-mailed) - benchmark 5%, aim 10%  BELOW 5%" in body

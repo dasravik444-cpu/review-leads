@@ -63,6 +63,8 @@ exclude_chains = [
   "pepperfry", "urban ladder", "ikea", "home centre", "godrej interio", "durian", "nobroker", "magicbricks",
   "housing.com", "square yards", "byju", "aakash", "allen career", "fiitjee", "oyo", "fabhotel", "treebo",
   "taj ", "itc hotels", "marriott", "hyatt", "hilton", "radisson", "lemon tree", "ginger hotel",
+  # big brands whose desks answered our e-mails (December 2026): their head office decides
+  "cartier", "nestle", "nescafe", "asian paints", "go colors", "makaibari", "itc", "toit",
 ]
 # Whole words (a plural counts too; "word*" matches every word starting with it).
 exclude_name_words = ["dhaba", "canteen", "mess", "tiffin", "tea stall", "chai stall", "tea point", "juice centre",
@@ -165,11 +167,14 @@ bounce_pause_hours = 12
 window_start = "00:00"
 window_end = "23:59"
 days = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
-follow_up_days = [3, 7]
+# The relaunch (11 December 2026, Ravik): 3 e-mails in all - the first, then day 4 and day 9, each follow-up adding
+# one new fact.
+follow_up_days = [4, 9]
 # The words (19 November 2026): Aurenflow International's e-mail (worldreach), per kind of business, with both
 # brochures attached ({attachment_note}); the India footer below. {pain} {what} {math} {topic} {cta} {cta2} and
 # {group_subject} come from leadgen/outreach/templates.py (GROWTH), a variant per business.
-subjects = ["{group_subject}"]
+# The relaunch (11 Dec 2026): short, local subjects that match the one offer
+subjects = ["new {people} for {business}", "a quick question about {business}", "{business}: more enquiries"]
 first = """{greeting}
 
 {intro}
@@ -182,40 +187,48 @@ first = """{greeting}
 
 {sender_first}
 {footer}"""
-# No PDF for a while (2 December 2026, the owner): first e-mails from these accounts go WITHOUT the PDF until
-# pdf_off_until, with first_text_only as their words - a short list of what we do instead of the brochure. Then the
-# PDF and the usual words come back by themselves. (Also used by  emails --no-pdf .)
-pdf_off_accounts = ["das.ravik002@gmail.com"]
-pdf_off_until = "2026-12-04T03:00:00+05:30"
+# The relaunch (11 December 2026, Ravik; Dec 1-11: ~1,700 e-mails, 8 replies, while Plant Parlour's short, local,
+# no-PDF e-mail got 14 real asks; benchmark 5% replies, aim 10%): the first e-mail is short (under 90 words), local,
+# ONE offer, no PDF, and ends "Shall I send the 2-page overview?". The PDF goes only to those who say yes, with
+# pdf_reply's words (leadgen/outreach/engine.py _send_overview). first (above) is kept for pdf_on_first = true.
+pdf_on_first = false
+pdf_on_yes = true
+pdf_off_accounts = []            # (2-4 December: das.ravik002 without the PDF - now everyone's first e-mail)
+pdf_off_until = ""
 first_text_only = """{greeting}
 
-{intro}
+I came across {business} in {place}. We run local Google, Instagram and WhatsApp ads that bring {audience} like yours new {people}, and we answer every enquiry so none goes cold.
 
-{pain}
-
-What we can do for {business}:
-- Ad campaigns on Google, Facebook, Instagram and WhatsApp that bring in new enquiries
-- Every enquiry answered and followed up on WhatsApp and e-mail
-- Reminders that bring past {people} back
-- More Google reviews from happy {people}
-- A website that takes bookings, if you need one
-
-{cta}
+Shall I send the 2-page overview?
 
 {sender_first}
 {footer}"""
+pdf_reply = """{greeting}
+
+Thank you! Here is the 2-page overview (PDF, attached). Would a 10-minute call this week suit you? Just reply with a good time, or WhatsApp me on {sender_phone}.
+
+{sender_first}
+{footer}"""
+# Lead fit (the relaunch): inboxes no owner reads, and names that are no local business buying from us. A named
+# owner or manager and his own address come first (engine), and chains and big brands ([filters] exclude_chains)
+# are skipped too.
+skip_inboxes = ["customerservice", "customercare", "customersupport", "support", "online", "catering", "events",
+                "event", "marketing", "helpdesk"]
+skip_name_words = ["supplier*", "wholesal*", "distributor*", "trader*", "trading", "exporter*", "exports", "importer*",
+                   "manufactur*", "industries", "equipment*", "agro", "franchise*", "dealer*"]
+# Kolkata first (and the places around it), then the rest - by Lead ID prefix or a word in the area/address.
+first_cities = ["KOL", "kolkata", "howrah", "salt lake", "new town", "rajarhat", "dum dum", "barasat", "hooghly"]
 follow_ups = ["""{greeting}
 
-A short follow-up on my note about {topic}. In plain numbers: {math}. We write the messages, you approve every word before anything goes out, and you see each answer.
+A short follow-up with one number: {math}.
 
-{cta2}
+Shall I send the 2-page overview?
 
 {sender_first}
 {footer}""", """{greeting}
 
-Last note from me. If {topic} is not a priority for {business} right now, no problem at all, and I won't write again. If it is, reply "yes" and I'll send you a free preview.
+Last note from me. You approve every ad and every message before it goes out, so nothing is sent in {business}'s name without your OK. If that sounds useful, reply "yes" and I'll send the 2-page overview; if not, I won't write again.
 
-All the best,
 {sender_first}
 {footer}"""]
 footer = """{sender_business}

@@ -33,7 +33,10 @@ AUTO_TEXT = re.compile(           # strong: only machines write this
     r"|on\s+leave\s+(till|until|from)"
     # a company's desk passing it on (5 December 2026: Cartier's and Nestle's answers counted as interested)
     r"|(been|have|has)\s+(carefully\s+|duly\s+)?forwarded\s+(it\s+|this\s+|your\s+\w+\s+)?to\s+(the\s+|our\s+)?"
-    r"(relevant|concerned|appropriate|respective)\s+(department|team|person)s?)", re.I)
+    r"(relevant|concerned|appropriate|respective)\s+(department|team|person)s?"
+    # the relaunch, 11 December 2026 (Ravik): positive only if a person wrote it - these are a desk's or a machine's
+    r"|we\s+(have\s+)?(received|got)\s+your\s+(request|enquiry|inquiry|query|e-?mail|mail|message|proposal)"
+    r"|thank(s|\s+you)\s+for\s+contacting|case\s*(number|no\.?|#|id)\b)", re.I)
 AUTO_WEAK = re.compile(           # weak: a machine's usual words, but a polite person may write them too
     r"(thank\s+you\s+for\s+(writing|contacting|reaching\s+out|getting\s+in\s+touch|your\s+(e-?mail|mail|message|enquiry|"
     r"inquiry|query|request))|we\s+(have\s+)?received\s+your|(shall|will)\s+(get\s+back|revert|respond)\s+(to\s+you\s+)?"
@@ -104,6 +107,22 @@ def classify_reply(subject: str, body: str, headers: dict | None = None) -> str:
         return "auto"
     if POSITIVE.search(text):
         return "positive"
+    return "other"
+
+
+BOUNCE_BLOCKED = re.compile(r"(5\.7\.\d|blocked|spam|policy|reputation|rejected\s+for\s+policy|unsolicited)", re.I)
+BOUNCE_NOT_FOUND = re.compile(r"(5\.1\.\d|does\s*n[o']?t\s+exist|not\s+found|no\s+such\s+(user|mailbox)|user\s+unknown"
+                              r"|unknown\s+(user|recipient)|mailbox\s+(unavailable|not\s+found)|address\s+rejected)", re.I)
+
+
+def bounce_reason(text: str) -> str:
+    """Why a bounce came back: "blocked" (the receiving server refused us as spam or by policy, 5.7.x - our
+    reputation, not the address), "not_found" (the address does not exist, 5.1.x) or "other"."""
+    t = text or ""
+    if BOUNCE_BLOCKED.search(t) and not re.search(r"5\.1\.\d", t):
+        return "blocked"
+    if BOUNCE_NOT_FOUND.search(t):
+        return "not_found"
     return "other"
 
 

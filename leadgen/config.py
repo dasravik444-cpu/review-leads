@@ -82,7 +82,13 @@ DEFAULTS: dict = {
                   "subjects": [], "first": "", "follow_ups": [], "footer": "", "attachment": "",
                   # first_text_only: the first e-mail's words when it goes without the PDF (pdf_off_accounts until
                   # pdf_off_until, or  emails --no-pdf ); "" = the usual words
-                  "first_text_only": "", "pdf_off_accounts": [], "pdf_off_until": ""},
+                  "first_text_only": "", "pdf_off_accounts": [], "pdf_off_until": "",
+                  # pdf_on_first: the PDF on first e-mails (false: only to those who say yes, with pdf_reply's words);
+                  # first_cities: these cities' leads first (Lead ID prefix or a word of the area/address);
+                  # skip_names: business names never e-mailed (on top of [filters] exclude_chains)
+                  "pdf_on_first": True, "pdf_on_yes": True, "pdf_reply": "", "first_cities": [], "skip_names": [],
+                  # skip_inboxes: helpdesk inboxes never e-mailed; skip_name_words: names that are no fit (suppliers ...)
+                  "skip_inboxes": [], "skip_name_words": []},
         # max_waiting_days: unsent messages of that many days stay waiting, each day's batch on top (1: one day's)
         "whatsapp": {"enabled": True, "start_per_day": 20, "step": 10, "step_every_days": 3, "max_per_day": 50,
                      "max_waiting_days": 1,
@@ -304,6 +310,7 @@ def _outreach_errors(o: dict) -> list[str]:
     from .outreach.templates import unknown_placeholders
 
     texts = [("email.subjects", s) for s in e.get("subjects") or []] + [("email.first", e.get("first") or "")]
+    texts += [("email.first_text_only", e.get("first_text_only") or ""), ("email.pdf_reply", e.get("pdf_reply") or "")]
     texts += [("email.follow_ups", s) for s in e.get("follow_ups") or []] + [("email.footer", e.get("footer") or "")]
     texts += [("whatsapp.message", w.get("message") or ""), ("whatsapp.opted_in_message", w.get("opted_in_message") or ""),
               ("whatsapp.footer", w.get("footer") or "")]

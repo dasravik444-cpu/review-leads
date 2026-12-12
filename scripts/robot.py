@@ -504,12 +504,19 @@ def account_state(db: Path) -> dict:
 def day_numbers(db: Path, since: float) -> dict:
     """One Gmail account's e-mails since `since`: sent, bounced (refused at once or bounced later), replies from people
     and positive ones (with who wrote), read from its memory without changing it."""
-    out = {"sent": 0, "bounced": 0, "replies": 0, "positive": 0, "who": []}
+    out = {"sent": 0, "bounced": 0, "replies": 0, "positive": 0, "who": [], "blocked": 0, "not_found": 0, "first": 0}
     try:
         con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
         one = lambda sql, *a: con.execute(sql, a).fetchone()[0] or 0  # noqa: E731
         out["sent"] = one("SELECT COUNT(*) FROM sends WHERE status='sent' AND sent_at>=?", since)
         out["bounced"] = one("SELECT COUNT(*) FROM sends WHERE status IN ('bounced','invalid') AND sent_at>=?", since)
+        # the relaunch (11 Dec 2026): refused as spam / by policy (5.7.x: our reputation) apart from dead addresses
+        out["blocked"] = one("SELECT COUNT(*) FROM sends WHERE sent_at>=? AND (status='blocked' OR (status IN "
+                             "('bounced','invalid') AND (error LIKE '%5.7.%' OR error LIKE '%blocked%')))", since)
+        out["not_found"] = max(0, out["bounced"] - one("SELECT COUNT(*) FROM sends WHERE sent_at>=? AND status IN "
+                                                       "('bounced','invalid') AND (error LIKE '%5.7.%' OR error LIKE "
+                                                       "'%blocked%')", since))
+        out["first"] = one("SELECT COUNT(*) FROM sends WHERE status='sent' AND step=1 AND sent_at>=?", since)
         out["replies"] = one("SELECT COUNT(*) FROM replies WHERE received_at>=? AND kind IN ('positive','negative','other')",
                              since)
         rows = con.execute("SELECT r.email, t.business FROM replies r LEFT JOIN threads t ON t.email=r.email "
@@ -596,12 +603,21 @@ def owner_checks(now: float, st: dict, settings: dict, send=None, force_daily: b
                             f"{own_cap(int(email_settings(m).get('max_per_24h') or 0), a['gmail_cap'], a['gmail_cap_at'], now)}"
                             " a day, 2 more each day)")
         delivered = max(tot["sent"] - tot["bounced"], 0)
+        week = [day_numbers(db, now - 7 * 86400) for db in outreach_dbs(m)[:max(len(accounts), 1)]]
+        w_first, w_replies = sum(d["first"] for d in week), sum(d["replies"] for d in week)
+        rate = 100 * w_replies / w_first if w_first else 0.0
+        day_blocked = sum(day_numbers(db, since)["blocked"] for db in outreach_dbs(m)[:max(len(accounts), 1)])
+        day_nf = sum(day_numbers(db, since)["not_found"] for db in outreach_dbs(m)[:max(len(accounts), 1)])
         lines = [f"AR (Aurenflow India), the last 24 hours ({fmt(since)} - {fmt(now)}, India time):", "",
                  f"  E-mails sent:        {tot['sent']}",
                  f"  Delivered:           {delivered}   (sent minus the ones that bounced)",
-                 f"  Bounced:             {tot['bounced']}",
+                 f"  Bounced:             {tot['bounced']}   (address not found: {day_nf})",
+                 f"  Blocked by Gmail:    {day_blocked}   (5.7.x - refused as spam or by policy: our reputation)",
                  f"  Replies:             {tot['replies']}   (from people; automatic answers not counted)",
-                 f"  Positive replies:    {tot['positive']}", "", "Per Gmail account:"] + rows
+                 f"  Positive replies:    {tot['positive']}", "",
+                 f"Reply rate, last 7 days: {rate:.1f}% ({w_replies} replies from {w_first} businesses e-mailed) - "
+                 f"benchmark 5%, aim 10%" + ("  BELOW 5%" if w_first and rate < 5 else ""),
+                 "", "Per Gmail account:"] + rows
         if positive:
             lines += ["", "Positive replies - call them today:"] + [f"  {w}" for w in positive[:20]]
         em = email_counts(now, m)

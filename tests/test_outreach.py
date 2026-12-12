@@ -1137,41 +1137,6 @@ def test_the_spam_test_sends_the_real_first_email_only_to_the_test_addresses_and
     assert sum("test e-mail to" in n for n in s["notes"]) == 2
 
 
-def test_india_e_mails_mention_the_ad_campaigns_and_have_words_for_the_new_kinds_of_business(tmp_path):
-    from leadgen.config import load_config
-    from leadgen.outreach.mailer import body_text
-
-    cfg = load_config("config/in/outreach.toml")
-    cfg["sheets"]["leads_tab"] = "Leads"
-    cfg["outreach"]["sender"].update(name="Ravik", phone="+91 90000 00000")      # a dummy number
-    cfg["outreach"]["email"]["plan"] = [[1, 50]]                         # all six in this one run (not 4 an hour)
-    leads = [lead(1, "Step Up Dance Academy", email="hi@stepup.in", category="Coaching / Classes / School",
-                  priority="High"),
-             lead(2, "Prime Realty", email="hi@primerealty.in", category="Real estate agent", priority="High"),
-             lead(3, "Wood & Co", email="hi@woodco.in", category="Furniture / Interiors", priority="High"),
-             lead(4, "Saree House", email="hi@sareehouse.in", category="Clothing / Fashion store", priority="High"),
-             lead(5, "Grand Banquets", email="hi@grandbanquets.in", category="Events / Wedding / Photographer",
-                  priority="High"),
-             lead(6, "Leaf Cafe", email="hi@leafcafe.in", category="Cafe", priority="High")]
-    sess, client = sheet_with(leads)
-    store = OutreachStore(str(tmp_path / "o.sqlite"))
-    store.set("slow_start", False)                                        # an account sending for weeks already
-    smtp = SmtpWorld()
-    pdf = tmp_path / "pitch-in.pdf"
-    pdf.write_bytes(b"%PDF-1.4 india")
-    runner(cfg, store, client, Clock(ts(2026, 12, 1, 11)), smtp, max_emails=6, attach=[str(pdf)]).run()
-    by = {m["To"]: body_text(m) for m in smtp.sent}
-    assert len(by) == 6
-    # the owner, 1 December 2026: the PDF on EVERY outreach e-mail except the follow-ups
-    assert all([a.get_filename() for a in m.iter_attachments()] == ["Aurenflow-overview.pdf"] for m in smtp.sent)
-    for text in by.values():                                               # every first e-mail: the ads line
-        assert "we run WhatsApp, Facebook & Instagram and Google ad campaigns" in text
-        assert "{" not in text and "₹" not in text
-    assert "trial class" in by["hi@stepup.in"] and "site visit" in by["hi@primerealty.in"]
-    assert "quote" in by["hi@woodco.in"] and "collection" in by["hi@sareehouse.in"]
-    assert "enquir" in by["hi@grandbanquets.in"] and "guests" in by["hi@leafcafe.in"]
-
-
 def test_india_searches_every_kind_of_business_that_buys_ads_but_not_clinics():
     from leadgen.config import load_config
 
@@ -1181,73 +1146,6 @@ def test_india_searches_every_kind_of_business_that_buys_ads_but_not_clinics():
     assert not on & {"dental", "health"}                                   # the medical clinic robot's
     us = {c["key"] for c in load_config("config/us/austin.toml")["categories"] if c.get("enabled", True)}
     assert not us & {"education", "realestate", "home", "fashion", "events"}  # the US campaigns as before
-
-
-def test_without_the_pdf_the_first_e_mail_says_what_we_do_for_that_business(tmp_path):
-    from leadgen.config import load_config
-    from leadgen.outreach.mailer import body_text
-
-    cfg = load_config("config/in/outreach.toml")
-    cfg["sheets"]["leads_tab"] = "Leads"
-    cfg["outreach"]["sender"].update(name="Ravik", phone="+91 90000 00000")
-    cfg["outreach"]["email"]["plan"] = [[1, 50]]
-    sess, client = sheet_with([lead(1, "Cult Gym", email="hi@cultgym.in", category="Gym / Fitness studio",
-                                    priority="High")])
-    store = OutreachStore(str(tmp_path / "o.sqlite"))
-    store.set("slow_start", False)
-    smtp = SmtpWorld()
-    runner(cfg, store, client, Clock(ts(2026, 12, 2, 11)), smtp, max_emails=1).run()       # no PDF given
-    (m,) = smtp.sent
-    text = body_text(m)
-    assert not list(m.iter_attachments()) and "attached" not in text
-    assert "What we can do for Cult Gym:" in text and "Ad campaigns on Google, Facebook, Instagram and WhatsApp" in text
-    assert "past members back" in text and "Google reviews from happy members" in text     # worded for a gym
-    assert "{" not in text and "₹" not in text and len(text) < 1400                          # short, no price
-
-
-def test_das_ravik002_sends_without_the_pdf_for_48_hours_only(monkeypatch):
-    import importlib.util
-    from pathlib import Path
-
-    monkeypatch.setenv("MARKET", "in")
-    spec = importlib.util.spec_from_file_location("local_run_t", Path(__file__).resolve().parent.parent / "scripts" / "local_run.py")
-    lr = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(lr)
-    from datetime import datetime
-    from zoneinfo import ZoneInfo
-
-    ist = ZoneInfo("Asia/Kolkata")
-    assert lr.pdf_paused("das.ravik002@gmail.com", datetime(2026, 12, 3, 12, 0, tzinfo=ist))
-    assert lr.pdf_paused("Das.Ravik002@gmail.com ", datetime(2026, 12, 4, 2, 59, tzinfo=ist))
-    assert not lr.pdf_paused("das.ravik002@gmail.com", datetime(2026, 12, 4, 3, 0, tzinfo=ist))   # the PDF is back
-    assert not lr.pdf_paused("das.ravik008@gmail.com", datetime(2026, 12, 3, 12, 0, tzinfo=ist))  # the other: as before
-
-
-def test_india_first_email_has_the_international_wording_per_kind_of_business_and_its_one_brochure(tmp_path):
-    from leadgen.config import load_config
-    from leadgen.outreach.mailer import body_text
-
-    cfg = load_config("config/in/outreach.toml")
-    cfg["sheets"]["leads_tab"] = "Leads"
-    cfg["outreach"]["sender"].update(name="Ravik", phone="+91 90000 00000")      # a dummy number
-    leads = [lead(1, "Bounce Salon", email="hi@bounce.in", category="Hair / Beauty / Barber", priority="High"),
-             lead(2, "Cult Gym", email="hi@cultgym.in", category="Gym / Fitness studio", priority="High"),
-             lead(3, "Leaf Cafe", email="hi@leafcafe.in", category="Cafe", priority="High")]
-    sess, client = sheet_with(leads)
-    india = tmp_path / "pitch-in.pdf"
-    india.write_bytes(b"%PDF-1.4 india")
-    smtp = SmtpWorld()
-    store = OutreachStore(str(tmp_path / "o.sqlite"))
-    store.set("slow_start", False)                                        # an account sending for weeks already
-    runner(cfg, store, client, Clock(ts(2026, 11, 19, 11)), smtp, max_emails=3, attach=[str(india)]).run()
-    by = {m["To"]: m for m in smtp.sent}
-    assert [p.get_filename() for p in by["hi@bounce.in"].iter_attachments()] == ["Aurenflow-overview.pdf"]
-    salon, gym, cafe = (body_text(by[a]) for a in ("hi@bounce.in", "hi@cultgym.in", "hi@leafcafe.in"))
-    assert "overdue" in salon + by["hi@bounce.in"]["Subject"] or "empty chairs" in by["hi@bounce.in"]["Subject"]
-    assert "members" in gym and "guests" in cafe                         # each kind of business its own words
-    for text in (salon, gym, cafe):
-        assert "I've attached a two-page overview (PDF)" in text and '"yes"' in text
-        assert "{" not in text and "₹" not in text and "Not interested? Reply \"no\"" in text
 
 
 def test_after_gmails_daily_limit_an_account_stays_a_fifth_below_it_and_grows_back_slowly(tmp_path):
@@ -1297,3 +1195,144 @@ def test_an_account_paused_for_gmails_limit_before_learns_its_share_from_that_pa
     store.set("pause_reason", "Gmail said: 550 5.4.5 Daily user sending limit exceeded.")
     runner(plan_cfg(), store, client, clock, SmtpWorld()).run()
     assert store.get("gmail_cap") == 19
+
+
+# ------------------------------------------------------------------ the relaunch (Ravik, 11 December 2026)
+def india_cfg():
+    from leadgen.config import load_config
+
+    cfg = load_config("config/in/outreach.toml")
+    cfg["sheets"]["leads_tab"] = "Leads"
+    cfg["outreach"]["sender"].update(name="Ravik", phone="+91 90000 00000")      # a dummy number
+    cfg["outreach"]["email"]["plan"] = [[1, 50]]                                   # all in one run (not 4 an hour)
+    return cfg
+
+
+def india_store(tmp_path, name="o.sqlite"):
+    store = OutreachStore(str(tmp_path / name))
+    store.set("slow_start", False)                                        # an account sending for weeks already
+    return store
+
+
+def test_the_first_e_mail_is_short_local_one_offer_without_the_pdf_and_asks_to_send_the_overview(tmp_path):
+    from leadgen.outreach.mailer import body_text
+
+    leads = [lead(1, "Cult Gym", email="hi@cultgym.in", category="Gym / Fitness studio", priority="High"),
+             lead(2, "Leaf Cafe", email="hi@leafcafe.in", category="Cafe", priority="High"),
+             lead(3, "Step Up Dance Academy", email="hi@stepup.in", category="Coaching / Classes / School",
+                  priority="High")]
+    sess, client = sheet_with(leads)
+    pdf = tmp_path / "pitch-in.pdf"
+    pdf.write_bytes(b"%PDF-1.4 india")
+    smtp = SmtpWorld()
+    runner(india_cfg(), india_store(tmp_path), client, Clock(ts(2026, 12, 12, 11)), smtp, max_emails=3,
+           attach=[str(pdf)]).run()
+    assert len(smtp.sent) == 3
+    for m in smtp.sent:
+        text = body_text(m)
+        assert not list(m.iter_attachments())                                   # no PDF on the first e-mail
+        assert len(text.split()) < 90, len(text.split())                        # under 90 words, footer included
+        assert "Shall I send the 2-page overview?" in text and "Salt Lake" in text
+        assert "{" not in text and "₹" not in text and "attached" not in text
+    by = {m["To"]: m for m in smtp.sent}
+    assert "new members" in body_text(by["hi@cultgym.in"]) and "new guests" in body_text(by["hi@leafcafe.in"])
+    assert by["hi@cultgym.in"]["Subject"] in ("new members for Cult Gym", "a quick question about Cult Gym",
+                                              "Cult Gym: more enquiries")
+
+
+def test_three_e_mails_in_all_on_day_4_and_day_9_each_with_one_new_fact(tmp_path):
+    from leadgen.outreach.mailer import body_text
+
+    sess, client = sheet_with([lead(1, "Leaf Cafe", email="hi@leafcafe.in", category="Cafe", priority="High")])
+    smtp, clock, store = SmtpWorld(), Clock(ts(2026, 12, 12, 11)), india_store(tmp_path)
+    run = lambda: runner(india_cfg(), store, client, clock, smtp).run()  # noqa: E731
+    run()
+    for day in (13, 14, 15):                                     # nothing before day 4
+        clock.t = ts(2026, 12, day, 11)
+        run()
+    assert len(smtp.sent) == 1
+    clock.t = ts(2026, 12, 16, 11, 30)
+    run()
+    clock.t = ts(2026, 12, 21, 11, 30)
+    run()
+    clock.t = ts(2026, 12, 30, 11)
+    run()
+    assert [m["Subject"].startswith("Re:") for m in smtp.sent] == [False, True, True]     # 3 in all
+    second, third = body_text(smtp.sent[1]), body_text(smtp.sent[2])
+    assert "one number:" in second and "past guests" in second and "Shall I send the 2-page overview?" in second
+    assert "You approve every ad and every message" in third and "I won't write again" in third
+
+
+def test_lead_fit_no_chains_brands_suppliers_or_helpdesks_named_owner_first_kolkata_first(tmp_path):
+    leads = [lead(1, "Starbucks Park Street", email="ps@starbucks.in", priority="High"),       # a chain
+             lead(2, "Cartier Delhi", email="desk@cartier.com", priority="High"),             # a big brand
+             lead(3, "DJ Agro Foods India", email="dj@djagro.in", priority="High"),          # a supplier
+             lead(4, "Thermoline Bakery Equipments", email="sales@thermoline.in", priority="High"),
+             lead(5, "Spice Garden", email="support@spicegarden.in", priority="High"),       # only a helpdesk
+             lead(6, "Brew Room", email="events@brewroom.in\nanita@brewroom.in", priority="High"),
+             lead(7, "Tea House", email="hello@teahouse.in", priority="High"),
+             lead(8, "Pasta Place", email="info@pastaplace.in", priority="High", person="Rahul Sen (Owner)")]
+    leads[6]["Lead ID"] = "BLR-00007"                       # Bengaluru
+    for x in (leads[5], leads[7]):
+        x["Lead ID"] = x["Lead ID"].replace("RQ-", "KOL-")  # Kolkata
+    sess, client = sheet_with(leads)
+    smtp = SmtpWorld()
+    code, s = runner(india_cfg(), india_store(tmp_path), client, Clock(ts(2026, 12, 12, 11)), smtp, max_emails=8).run()
+    assert [m["To"] for m in smtp.sent] == ["info@pastaplace.in", "anita@brewroom.in", "hello@teahouse.in"]
+    assert s["not_a_fit"] == 4                              # Starbucks, Cartier, DJ Agro, Thermoline
+
+
+def test_a_yes_gets_the_2_page_overview_once_and_a_machine_does_not(tmp_path):
+    sess, client = sheet_with([lead(1, "Leaf Cafe", email="hi@leafcafe.in", priority="High"),
+                               lead(2, "Brew Corner", email="hi@brewcorner.in", priority="High")])
+    pdf = tmp_path / "pitch-in.pdf"
+    pdf.write_bytes(b"%PDF-1.4 india")
+    smtp, imap, clock, store = SmtpWorld(), ImapWorld(), Clock(ts(2026, 12, 12, 11)), india_store(tmp_path)
+    run = lambda: runner(india_cfg(), store, client, clock, smtp, imap, attach=[str(pdf)]).run()  # noqa: E731
+    run()
+    first = {m["To"]: m for m in smtp.sent}
+    imap.add(mail("hi@leafcafe.in", "me@gmail.com", "Re: " + first["hi@leafcafe.in"]["Subject"], "Yes, please send it.",
+                  in_reply_to=first["hi@leafcafe.in"]["Message-ID"]))
+    imap.add(mail("hi@brewcorner.in", "me@gmail.com", "Re: x",
+                  "Dear Sir, Thank you for contacting Brew Corner. We have received your request; our team will get "
+                  "back to you. Case number 4471.", in_reply_to=first["hi@brewcorner.in"]["Message-ID"]))
+    clock.t = ts(2026, 12, 12, 13)
+    code, s = run()
+    leaf = smtp.to("hi@leafcafe.in")
+    from leadgen.outreach.mailer import body_text
+
+    assert len(leaf) == 2 and leaf[1]["Subject"].startswith("Re:") and "2-page overview (PDF, attached)" in body_text(leaf[1])
+    assert leaf[1]["In-Reply-To"] == first["hi@leafcafe.in"]["Message-ID"]
+    assert [a.get_filename() for a in leaf[1].iter_attachments()] == ["Aurenflow-overview.pdf"]
+    assert len(smtp.to("hi@brewcorner.in")) == 1 and s["positive"] == 1 and s["other"] == 0       # the desk: automatic
+    clock.t = ts(2026, 12, 12, 15)
+    run()
+    assert len(smtp.to("hi@leafcafe.in")) == 2                                                   # once only
+
+
+def test_a_reply_within_2_minutes_is_a_machines(tmp_path):
+    from email.utils import format_datetime
+    from datetime import datetime, timezone
+
+    sess, client = sheet_with([lead(1, "Leaf Cafe", email="hi@leafcafe.in", priority="High")])
+    smtp, imap, clock, store = SmtpWorld(), ImapWorld(), Clock(ts(2026, 12, 12, 11)), india_store(tmp_path)
+    runner(india_cfg(), store, client, clock, smtp, imap).run()
+    sent_at = store.thread("hi@leafcafe.in")["last_sent"]
+    quick = format_datetime(datetime.fromtimestamp(sent_at + 50, timezone.utc))
+    imap.add(mail("hi@leafcafe.in", "me@gmail.com", "Re: x", "Yes thanks", in_reply_to=smtp.sent[0]["Message-ID"],
+                  extra={"Date": quick}))
+    clock.t = ts(2026, 12, 12, 12)
+    code, s = runner(india_cfg(), store, client, clock, smtp, imap).run()
+    assert s["positive"] == 0 and store.thread("hi@leafcafe.in")["stage"] == "active"
+
+
+def test_desk_answers_are_automatic_and_bounces_say_why():
+    from leadgen.outreach.classify import bounce_reason, classify_reply
+
+    for text in ("Thank you for contacting us. We will get back to you.", "We have received your request.",
+                 "Your case number is 88213."):
+        assert classify_reply("Re: x", text) == "auto", text
+    assert classify_reply("Re: x", "Yes, send it over. Anita") == "positive"
+    assert bounce_reason("550 5.7.1 Message rejected as spam by Content Filtering") == "blocked"
+    assert bounce_reason("550 5.1.1 The email account that you tried to reach does not exist") == "not_found"
+    assert bounce_reason("Delivery delayed") == "other"
