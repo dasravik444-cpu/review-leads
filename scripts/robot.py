@@ -58,7 +58,12 @@ INDIA = ZoneInfo("Asia/Kolkata")
 UPDATED = 10                               # serve's exit code after an update: start the new version at once
 ALREADY_RUNNING = 75
 BUSY = 3                                   # local_run's exit code when another job holds the lock
-BACKUP_DIRS = [Path("/sdcard/Documents/review-leads-backup"), DATA / "backups"]
+# On the laptop (laptop/install.sh sets ROBOT_HOST=laptop) the first place is ROBOT_BACKUP_DIR, a folder on Windows'
+# own disk, so a copy survives anything that happens to Ubuntu.
+ON_LAPTOP = os.environ.get("ROBOT_HOST", "").strip().lower() == "laptop"
+DEVICE = "laptop" if ON_LAPTOP else "tablet"
+BACKUP_DIRS = [Path(os.environ.get("ROBOT_BACKUP_DIR", "").strip() or "/sdcard/Documents/review-leads-backup"),
+               DATA / "backups"]
 KEEP_BACKUPS = 7
 
 
@@ -468,7 +473,7 @@ def send_alert(settings: dict, subject: str, body: str, sender_factory=None) -> 
         msg["From"] = f"AR robot (Aurenflow India) <{addr}>"
         msg["To"] = to
         msg["Subject"] = f"[AR] {subject}"
-        msg.set_content(body + "\n\n-- AR, the Aurenflow India robot on your tablet (ar help: its commands)\n")
+        msg.set_content(body + f"\n\n-- AR, the Aurenflow India robot on your {DEVICE} (ar help: its commands)\n")
         try:
             sender = (sender_factory or GmailSender)(addr, pw)
             ok = sender.send(msg).ok
@@ -568,7 +573,7 @@ def owner_checks(now: float, st: dict, settings: dict, send=None, force_daily: b
                         f"(more than {hours:g} hours).\n{why}"
                         f"The last e-mail run (E-mails job): {last_run}.\n"
                         "AR itself is running (it sent you this).\n\n"
-                        "On the tablet, in Termux:\n"
+                        + ("On the laptop, in the Ubuntu window:\n" if ON_LAPTOP else "On the tablet, in Termux:\n") +
                         "  ar          how it is doing, and why a job failed\n"
                         "  ar log      what it did\n"
                         "  ar check    tests the Gmail logins (a refused login: a new app password in  ar settings )")
@@ -631,7 +636,9 @@ def owner_checks(now: float, st: dict, settings: dict, send=None, force_daily: b
         if failed:
             lines += ["", "Needs a look (type  ar  to see why):"] + failed
         lines += ["", f"This e-mail comes every morning at {DAILY_REPORT_HOUR}. If it does not arrive one day, AR or the "
-                      "tablet is off: open Termux and type  ar on  (and keep the tablet plugged in)."]
+                      + ("laptop is off: switch the laptop on, sign in to Windows and type  ar on  in the Ubuntu window "
+                         "(keep it plugged in)." if ON_LAPTOP else
+                         "tablet is off: open Termux and type  ar on  (and keep the tablet plugged in).")]
         subject = (f"last 24 hours: {tot['sent']} sent, {delivered} delivered, {tot['replies']} replies, "
                    f"{tot['positive']} positive")
         if send(settings, subject, "\n".join(lines)):
@@ -666,6 +673,12 @@ def mail_now() -> int:
     return 0 if any(ok for ok, _ in done) else 1
 
 
+LAPTOP_GAP_HELP = ("This happens when the laptop slept, was shut down or without power, or Windows restarted for an "
+                   "update and nobody signed in again. To keep it running: keep the laptop plugged in, sign in to "
+                   "Windows after every restart (the robots start by themselves then), and type  robots doctor  in "
+                   "the Ubuntu window: it checks that the laptop never sleeps.")
+
+
 def report_gap(since: float, until: float, settings: dict, send=None) -> None:
     """AR was not running from `since` to `until` (no clean  robot off ): tell the owner, now that it is back."""
     hours = (until - since) / 3600
@@ -674,10 +687,11 @@ def report_gap(since: float, until: float, settings: dict, send=None) -> None:
         return
     body = (f"AR was not running from {fmt(since)} to {fmt(until)} (about {max(hours, 0.5):.1f} hours): no e-mails "
             "and no lead search in that time. It has started again by itself and catches up now.\n\n"
-            "This happens when Android closes Termux or the tablet was off or without power. To keep it running:\n"
-            "  Settings > Apps > Termux (and Termux:API, Termux:Boot): Autostart ON, Battery saver: No restrictions\n"
-            "  lock Termux in the recent-apps screen, keep the tablet plugged in, and never tap Exit in the\n"
-            "  Termux notification.")
+            + (LAPTOP_GAP_HELP if ON_LAPTOP else
+               "This happens when Android closes Termux or the tablet was off or without power. To keep it running:\n"
+               "  Settings > Apps > Termux (and Termux:API, Termux:Boot): Autostart ON, Battery saver: No restrictions\n"
+               "  lock Termux in the recent-apps screen, keep the tablet plugged in, and never tap Exit in the\n"
+               "  Termux notification."))
     (send or send_alert)(settings, "it had stopped for a while", body)
 
 
