@@ -64,3 +64,20 @@ ar help  lists them; android/setup.sh writes it). They are not a programmer: giv
   the 24-hour report at once and prints where it went (a test).
 - The PDF: by e-mail only to those who say yes (since 11 December 2026); still in every WhatsApp chat.
 - WhatsApp is sent by hand from the device (`whatsapp`, 7 AM - 9 PM); missed days pile up (up to 7 days' worth).
+
+## The upgrade for the laptop (17 Dec 2026)
+
+The owner asked to bring every outreach robot to the same level as WorldReach (targets: 10 clients by 24 Dec 2026,
+5-10% replies per robot). Built on the `laptop` branch, nothing on `main` changed:
+- The lead finder notes what each website shows (online booking incl. EazyDiner/Dineout/District/Practo/Urban
+  Company..., a chat incl. WhatsApp links, a review tool, or none seen after 2+ pages).
+- The first e-mail ({seen_intro} {offer_line} in config/in/_base.toml first_text_only) says what was seen and offers
+  what fits: no online booking (salons, gyms, garages, pets, real estate, classes, events, hotels) -> an assistant
+  that answers calls and WhatsApp and books; runs ads -> instant WhatsApp replies to every enquiry; no website -> a
+  website. No signal: exactly the words before. Never a claim without its signal, no prices.
+  [outreach.email] signal_offers = false switches it off.
+- threads.offer recorded; the 8 AM report shows "Replies by offer, last 30 days".
+- Up to 10 Gmail accounts: OUTREACH_GMAIL_ADDRESS_2 ... _10 (+ _APP_PASSWORD_n) in settings.txt, nothing else.
+- SENDING_PLAN=safe in settings.txt: about 35 a day per account (10, 20, 30 a day for a new one), at most 40 in 24
+  hours (engine.SAFE_PLAN). Empty = the plan in config/in/_base.toml (100 a day). Volume stays the owner's call.
+- On the laptop the night's lead search runs 60 minutes longer and the e-mail hunt 60 minutes.

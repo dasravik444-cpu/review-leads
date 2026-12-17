@@ -173,7 +173,8 @@ def lead_minutes(settings: dict) -> int:
     try:
         return max(15, min(600, int(str(settings.get("ROBOT_LEAD_MINUTES", "")).strip())))
     except ValueError:
-        return LEAD_MINUTES[market(settings).code]
+        # the laptop is always on and has the power: a longer search (17 Dec 2026)
+        return LEAD_MINUTES[market(settings).code] + (60 if ON_LAPTOP else 0)
 
 
 def command(job: Job, settings: dict) -> tuple[list[str], float]:
@@ -182,7 +183,7 @@ def command(job: Job, settings: dict) -> tuple[list[str], float]:
     run = ["bash", "scripts/run.sh"]
     if job.name == "leads":
         n, minutes = cities_per_day(settings), lead_minutes(settings)
-        return (run + ["leads", "--count", str(n), "--minutes", str(minutes), "--hunt-minutes", "30"],
+        return (run + ["leads", "--count", str(n), "--minutes", str(minutes), "--hunt-minutes", "60" if ON_LAPTOP else "30"],
                 n * (minutes + 40) + 20)
     if job.name == "hunt":
         return run + ["hunt", "--minutes", "60"], job.timeout_min
@@ -450,7 +451,7 @@ def _on(settings: dict, key: str) -> bool:
 
 def gmail_accounts(settings: dict) -> list[tuple[str, str]]:
     out = []
-    for suffix in ("", "_2", "_3"):
+    for suffix in ("",) + tuple(f"_{i}" for i in range(2, 11)):        # up to 10 accounts (17 Dec 2026)
         addr = settings.get(f"OUTREACH_GMAIL_ADDRESS{suffix}", "").strip()
         pw = settings.get(f"OUTREACH_GMAIL_APP_PASSWORD{suffix}", "").strip()
         if addr and pw:
@@ -504,6 +505,36 @@ def account_state(db: Path) -> dict:
     except (sqlite3.Error, ValueError, TypeError):
         pass
     return out
+
+
+def offer_lines(dbs: list, now: float, days: int = 30) -> list[str]:
+    """Replies per offer over the last `days` days, all Gmail accounts together (17 Dec 2026: the first e-mail's offer
+    follows what the business's website shows; this says which offer gets answered)."""
+    tally: dict[str, list[int]] = {}
+    for db in dbs:
+        try:
+            con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+            cols = {r[1] for r in con.execute("PRAGMA table_info(threads)")}
+            if "offer" not in cols:
+                con.close()
+                continue
+            for offer, written, replied in con.execute(
+                    "SELECT COALESCE(t.offer,''), COUNT(DISTINCT t.email), COUNT(DISTINCT CASE WHEN r.kind IN "
+                    "('positive','other','negative') THEN t.email END) FROM threads t LEFT JOIN replies r "
+                    "ON r.email=t.email WHERE t.step>=1 AND t.first_sent>=? GROUP BY COALESCE(t.offer,'')",
+                    (now - days * 86400,)):
+                n = tally.setdefault(offer or "earlier e-mails", [0, 0])
+                n[0] += replied
+                n[1] += written
+            con.close()
+        except sqlite3.Error:
+            continue
+    if not tally or set(tally) == {"earlier e-mails"}:
+        return []
+    out = [f"Replies by offer, last {days} days:"]
+    for offer, (r, w) in sorted(tally.items(), key=lambda x: -x[1][1]):
+        out.append(f"  {offer}: {r} of {w}" + (f" ({100 * r / w:.0f}%)" if w else ""))
+    return out + [""]
 
 
 def day_numbers(db: Path, since: float) -> dict:
@@ -622,7 +653,7 @@ def owner_checks(now: float, st: dict, settings: dict, send=None, force_daily: b
                  f"  Positive replies:    {tot['positive']}", "",
                  f"Reply rate, last 7 days: {rate:.1f}% ({w_replies} replies from {w_first} businesses e-mailed) - "
                  f"benchmark 5%, aim 10%" + ("  BELOW 5%" if w_first and rate < 5 else ""),
-                 "", "Per Gmail account:"] + rows
+                 ""] + offer_lines(outreach_dbs(m)[:max(len(accounts), 1)], now) + ["Per Gmail account:"] + rows
         if positive:
             lines += ["", "Positive replies - call them today:"] + [f"  {w}" for w in positive[:20]]
         em = email_counts(now, m)
@@ -797,9 +828,9 @@ def campaign_lines(m: markets.Market, now: float) -> list[str]:
 
 
 def outreach_dbs(m: markets.Market) -> list[Path]:
-    """The e-mail memory of each Gmail account (scripts/local_run.py account_db): outreach-in.sqlite, -2, -3."""
+    """The e-mail memory of each Gmail account (scripts/local_run.py account_db): outreach-in.sqlite, -2 ... -10."""
     base = DATA / m.outreach_db
-    return [p for p in [base] + [base.with_name(f"{base.stem}-{i}{base.suffix}") for i in (2, 3)] if p.exists()]
+    return [p for p in [base] + [base.with_name(f"{base.stem}-{i}{base.suffix}") for i in range(2, 11)] if p.exists()]
 
 
 def email_counts(now: float, m: markets.Market | None = None) -> dict:

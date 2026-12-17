@@ -195,9 +195,12 @@ pdf_on_first = false
 pdf_on_yes = true
 pdf_off_accounts = []            # (2-4 December: das.ravik002 without the PDF - now everyone's first e-mail)
 pdf_off_until = ""
+# {seen_intro} {offer_line} (17 Dec 2026): with no website signal exactly the words before; when the business's own
+# website shows something (no online booking, runs ads, no website), the line says what was seen and the offer fits it
+# (leadgen/outreach/templates.py offer_for).
 first_text_only = """{greeting}
 
-I came across {business} in {place}. We run local Google, Instagram and WhatsApp ads that bring {audience} like yours new {people}, and we answer every enquiry so none goes cold.
+{seen_intro} {offer_line}
 
 Shall I send the 2-page overview?
 

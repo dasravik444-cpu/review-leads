@@ -82,7 +82,7 @@ DEFAULTS: dict = {
                   "subjects": [], "first": "", "follow_ups": [], "footer": "", "attachment": "",
                   # first_text_only: the first e-mail's words when it goes without the PDF (pdf_off_accounts until
                   # pdf_off_until, or  emails --no-pdf ); "" = the usual words
-                  "first_text_only": "", "pdf_off_accounts": [], "pdf_off_until": "",
+                  "first_text_only": "", "signal_offers": True, "pdf_off_accounts": [], "pdf_off_until": "",
                   # pdf_on_first: the PDF on first e-mails (false: only to those who say yes, with pdf_reply's words);
                   # first_cities: these cities' leads first (Lead ID prefix or a word of the area/address);
                   # skip_names: business names never e-mailed (on top of [filters] exclude_chains)

@@ -420,7 +420,62 @@ def growth_group(key: str) -> str:
     return "default"
 
 
+# ------------------------------------------------------------------------------- the offer, chosen per business
+# 17 Dec 2026 (the owner: bring every outreach robot to the same level): what the business's own website shows (the
+# lead finder's "Signals" column) decides which ONE offer the first e-mail makes, and its first line says what was
+# seen - a true, checkable fact. Nothing is claimed without its signal; with no signal the e-mail reads as before.
+# No prices (owner, 15 Oct 2026).
+SEEN = {
+    "receptionist": ["I looked at the {business} website and couldn't see a way to book online, so I guess most bookings "
+                     "come by phone or WhatsApp.",
+                     "I couldn't find online booking on the {business} website, so I guess people mostly call or "
+                     "WhatsApp."],
+    "speed": ["I noticed {business} advertises online, so enquiries probably come in at all hours.",
+              "I saw that {business} runs online ads, so I guess enquiries arrive at all hours."],
+    "website": ["I looked {business} up and couldn't find a website.",
+                "When I looked {business} up, I couldn't find a website for it."],
+}
+OFFER_LINES = {
+    "receptionist": "We set up an assistant that answers every call and WhatsApp message day and night and books the "
+                    "visit, and we run local ads that bring {audience} like yours new {people}.",
+    "speed": "We set up a system that answers every new enquiry on WhatsApp within a minute, day and night, so no lead "
+             "from your ads goes cold.",
+    "website": "We build a fast website for you that takes bookings and WhatsApp enquiries, and run local Google, "
+               "Instagram and WhatsApp ads that bring people to it.",
+}
+# The first e-mail's lines when no signal decides (config/in/_base.toml first_text_only uses {seen_intro} {offer_line}).
+DEFAULT_INTRO = "I came across {business} in {place}."
+DEFAULT_OFFER_LINE = ("We run local Google, Instagram and WhatsApp ads that bring {audience} like yours new {people}, and "
+                      "we answer every enquiry so none goes cold.")
+CALL_GROUPS = {"salon", "fitness", "martial", "auto", "pets", "home", "realestate", "education", "events", "hotel"}
+FREE_MAIL = {"gmail.com", "googlemail.com", "yahoo.com", "yahoo.co.in", "hotmail.com", "outlook.com", "live.com",
+             "icloud.com", "rediffmail.com", "ymail.com", "outlook.in", "hotmail.co.in", "aol.com", "protonmail.com"}
+
+
+def offer_for(lead, oc: dict | None = None) -> str:
+    """The offer of this business's first e-mail: one of OFFER_LINES, or "" for the usual one.
+    [outreach.email] signal_offers = false switches it off."""
+    if oc is not None and not (oc.get("email") or {}).get("signal_offers", True):
+        return ""
+    group = growth_group(getattr(lead, "category_key", "") or getattr(lead, "category_label", ""))
+    signals = (getattr(lead, "signals", "") or "").lower()
+    domains = {e.rsplit("@", 1)[-1].lower() for e in (getattr(lead, "emails", None) or []) if "@" in e}
+    if not (getattr(lead, "website", "") or "").strip() and domains and domains <= FREE_MAIL:
+        return "website"
+    if "runs " in signals and " ads" in signals and "live chat on website" not in signals:
+        return "speed"
+    if "no online booking seen" in signals and group in CALL_GROUPS:
+        return "receptionist"
+    return ""
+
+
+def offer_name(lead, oc: dict | None = None) -> str:
+    """What a conversation records as its offer (the morning report counts replies per offer)."""
+    return offer_for(lead, oc) or "ads"
+
+
 PLACEHOLDERS = {"greeting", "business", "first_name", "first_name_or_team", "audience", "place", "hook", "usp", "intro",
+                "seen_intro", "offer_line",
                 "offer", "demo_link", "sender_name", "sender_first", "sender_business", "sender_phone", "sender_city",
                 "sender_address", "sender_website", "footer", "source_line", "person", "attachment_note",
                 "pain", "what", "math", "topic", "people", "cta", "cta2", "group_subject", "ads"}
@@ -523,6 +578,9 @@ def context(lead, oc: dict, lang: str = "") -> dict:
     ctx["cta"] = render(pick(GROWTH_CTA, seed + ":cta"), ctx)
     ctx["cta2"] = render(pick(GROWTH_CTA2, seed + ":cta2"), ctx)
     ctx["group_subject"] = render(pick(g["subjects"], seed + ":subject"), ctx)
+    chosen = offer_for(lead, oc) if lang == "en" else ""
+    ctx["seen_intro"] = render(pick(SEEN[chosen], seed + ":seen") if chosen else DEFAULT_INTRO, ctx)
+    ctx["offer_line"] = render(OFFER_LINES.get(chosen) or DEFAULT_OFFER_LINE, ctx)
     ctx["footer"] = render((oc.get("email") or {}).get("footer") or t["footer"], ctx)
     return ctx
 

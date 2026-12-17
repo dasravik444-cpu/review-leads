@@ -345,11 +345,14 @@ def pdf_paused(addr: str, now: datetime | None = None) -> bool:
     return (addr or "").strip().lower() in accounts and (now or datetime.now(until.tzinfo)) < until
 
 
+ACCOUNT_SUFFIXES = ("",) + tuple(f"_{i}" for i in range(2, 11))     # up to 10 Gmail accounts (17 Dec 2026)
+
+
 def gmail_accounts() -> list[tuple[str, str]]:
     """The Gmail accounts that send: OUTREACH_GMAIL_ADDRESS / OUTREACH_GMAIL_APP_PASSWORD in settings.txt, then the
-    same with _2 and _3 at the end for more accounts (each one sends its own share; docs/LOCAL.md)."""
+    same with _2 ... _10 at the end for more accounts (each one sends its own share; docs/LOCAL.md)."""
     out = []
-    for suffix in ("", "_2", "_3"):
+    for suffix in ACCOUNT_SUFFIXES:
         addr = os.environ.get(f"OUTREACH_GMAIL_ADDRESS{suffix}", "").strip()
         pw = os.environ.get(f"OUTREACH_GMAIL_APP_PASSWORD{suffix}", "").strip()
         if addr and pw:

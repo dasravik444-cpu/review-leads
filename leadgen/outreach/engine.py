@@ -97,6 +97,10 @@ def _id_num(lead_id: str) -> int:
     return int(digits) if digits else 10**9
 
 
+SAFE_PLAN = {"plan": [[24, 35]], "plan_then": [24, 35], "new_account_plan": [[48, 20], [48, 40], [48, 60]],
+             "max_per_24h": 40}
+
+
 class Outreach:
     def __init__(self, cfg, store, *, client=None, sender=None, inbox=None, live: bool | None = None,
                  max_emails: int | None = None, now_fn=time.time, sleep_fn=time.sleep, rng=None, use_sheet: bool = True,
@@ -123,6 +127,10 @@ class Outreach:
                                                                     ("postal_address", "OUTREACH_POSTAL_ADDRESS"))}
         if any(env_sender.values()):
             self.o = {**self.o, "sender": {**self.o["sender"], **{k: v for k, v in env_sender.items() if v}}}
+        # SENDING_PLAN=safe in settings.txt (17 Dec 2026): the careful daily limits cold-e-mail tools advise for free
+        # Gmail accounts - about 35 a day each (10, 20, 30 a day for a new account), never more than 40 in 24 hours.
+        if os.environ.get("SENDING_PLAN", "").strip().lower() == "safe":
+            self.o = {**self.o, "email": {**self.o["email"], **SAFE_PLAN}}
         self.rules = country.active().rules
         self.lang = country.active().language
         self.now, self.sleep = now_fn, sleep_fn
@@ -930,10 +938,10 @@ class Outreach:
             if item["thread"] is None:
                 next_due = now + fu[0] * 86400 if fu else None
                 self.store.conn.execute(
-                    "INSERT INTO threads(email,lead_key,lead_id,business,domain,stage,step,subject,msgids,first_sent,last_sent,next_due,updated_at) "
-                    "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    "INSERT INTO threads(email,lead_key,lead_id,business,domain,stage,step,subject,msgids,first_sent,last_sent,next_due,updated_at,offer) "
+                    "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                     (addr, lead.key, lead.lead_id, lead.business, email_domain(addr), "active" if fu else "completed", 1,
-                     msg["Subject"], jdump([msgid]), now, now, next_due, now))
+                     msg["Subject"], jdump([msgid]), now, now, next_due, now, T.offer_name(lead, self.o)))
                 self.stats["new"] += 1
                 self._set_status(lead, STATUS_EMAILED)
             else:
