@@ -231,7 +231,7 @@ def test_status_says_why_a_job_failed_from_that_days_log(tmp_path, monkeypatch):
     assert r.why_failed(["all fine"]) == ""
 
 
-def test_india_timetable_lead_search_at_night_and_emails_from_7_am(tmp_path, monkeypatch):
+def test_india_timetable_lead_search_at_night_and_emails_9_to_5(tmp_path, monkeypatch):
     monkeypatch.setenv("MARKET", "in")
     r = robot(tmp_path, monkeypatch)
     assert r.market({}).code == "in" and r.market({"MARKET": "us"}).code == "us"   # settings.txt wins over the default
@@ -243,16 +243,21 @@ def test_india_timetable_lead_search_at_night_and_emails_from_7_am(tmp_path, mon
     done["emails"] = {"last_started": at(IST, 2026, 10, 11, 4, 6)}
     assert r.pick_due(at(IST, 2026, 10, 11, 4, 31), {"jobs": done}, {}).name == "hunt"
     done["hunt"] = {"last_started": at(IST, 2026, 10, 11, 4, 31)}
-    # the update at 06:30; e-mails every hour around the clock (the sending plan), Sunday too
-    done["emails"] = {"last_started": at(IST, 2026, 10, 11, 6, 5)}
+    # the update at 06:30; e-mails (the owner, 18 Dec 2026) only 09:05 ... 16:05 India time, Monday to Saturday
+    done["emails"] = {"last_started": at(IST, 2026, 10, 10, 16, 5)}          # Saturday's last run
     assert r.pick_due(at(IST, 2026, 10, 11, 6, 31), {"jobs": done}, {}).name == "update"
     done["update"] = {"last_started": at(IST, 2026, 10, 11, 6, 31)}
-    assert r.pick_due(at(IST, 2026, 10, 11, 7, 0), {"jobs": done}, {}) is None
-    assert r.pick_due(at(IST, 2026, 10, 11, 7, 6), {"jobs": done}, {}).name == "emails"
-    assert r.pick_due(at(IST, 2026, 10, 11, 7, 6), {"jobs": done}, {"MARKET": "us"}) is None   # US: not now
+    assert r.pick_due(at(IST, 2026, 10, 11, 7, 6), {"jobs": done}, {}) is None
+    assert r.pick_due(at(IST, 2026, 10, 11, 11, 6), {"jobs": done}, {}) is None     # Sunday: no e-mails
+    mon = dict(done, **{k: {"last_started": at(IST, 2026, 10, 12, h, mi)}
+                        for k, (h, mi) in {"backup": (0, 30), "leads": (1, 0), "hunt": (4, 31), "update": (6, 31)}.items()})
+    assert r.pick_due(at(IST, 2026, 10, 12, 8, 30), {"jobs": mon}, {}) is None      # Monday, before 9
+    assert r.pick_due(at(IST, 2026, 10, 12, 9, 6), {"jobs": mon}, {}).name == "emails"
+    assert r.pick_due(at(IST, 2026, 10, 12, 9, 6), {"jobs": mon}, {"MARKET": "us"}) is None   # US: not now
     timetable = r.jobs({})
-    assert timetable["emails"].times == tuple(f"{h:02d}:05" for h in range(24))
-    assert r.next_slot(timetable["emails"], at(IST, 2026, 10, 11, 23, 30)) == datetime(2026, 10, 12, 0, 5, tzinfo=IST)
+    assert timetable["emails"].times == tuple(f"{h:02d}:05" for h in range(9, 17))
+    assert r.next_slot(timetable["emails"], at(IST, 2026, 10, 12, 16, 30)) == datetime(2026, 10, 13, 9, 5, tzinfo=IST)
+    assert r.next_slot(timetable["emails"], at(IST, 2026, 10, 10, 16, 30)) == datetime(2026, 10, 12, 9, 5, tzinfo=IST)
     # up to 3 hours of lead search a day in India (it stops sooner once the day's share is done), 1 hour in the US
     assert r.command(timetable["leads"], {})[0][-4:] == ["--minutes", "180", "--hunt-minutes", "30"]
     assert r.command(timetable["leads"], {"ROBOT_LEAD_MINUTES": "90"})[1] == 90 + 40 + 20
@@ -447,8 +452,8 @@ def test_the_owner_gets_an_e_mail_when_a_gmail_account_stops_sending_and_when_it
     assert sent[-1][0] == "Gmail account 2 (acc2@gmail.com) is sending again" and "quiet:2" not in alerts
 
 
-def test_no_alarm_while_the_nights_lead_search_runs_or_just_after_it(tmp_path, monkeypatch):
-    now = at(IST, 2026, 12, 1, 4, 30)
+def test_no_alarm_while_a_lead_search_runs_or_just_after_it(tmp_path, monkeypatch):
+    now = at(IST, 2026, 12, 1, 14, 30)                 # a lead search started by hand in the sending hours
     r, settings, sent, send = owner_setup(tmp_path, monkeypatch, [now - 4 * 3600])
     st = {"scheduler": {"started": now - 2 * 86400}, "jobs": {}, "alerts": {"daily": "2026-12-01"},
           "running": {"job": "leads", "since": now - 3.4 * 3600}}
@@ -571,6 +576,24 @@ def test_no_daily_alarm_for_an_account_kept_below_gmails_own_limit(tmp_path, mon
     assert sent == []                                  # waiting by plan, not stopped
 
 
+def test_no_alarm_outside_the_sending_hours_and_only_sending_hours_count_as_quiet(tmp_path, monkeypatch):
+    # The owner, 18 Dec 2026: e-mails 9 AM - 5 PM India time, Monday to Saturday. Saturday 19 Dec 16:30 was the last e-mail.
+    last = at(IST, 2026, 12, 19, 16, 30)
+    r, settings, sent, send = owner_setup(tmp_path, monkeypatch, [last])
+    settings["ROBOT_DAILY_REPORT"] = "no"
+    st = {"scheduler": {"started": last - 2 * 86400}, "jobs": {"emails": {"result": "failed: no internet"}},
+          "alerts": {"daily": "2026-12-21"}}
+    for when in (at(IST, 2026, 12, 19, 23, 0), at(IST, 2026, 12, 20, 13, 0), at(IST, 2026, 12, 21, 4, 0),
+                 at(IST, 2026, 12, 21, 11, 0)):          # Saturday night, Sunday, Monday 4 AM, Monday 11 AM (2.5 hours)
+        r.owner_checks(when, st, settings, send)
+    assert sent == []
+    r.owner_checks(at(IST, 2026, 12, 21, 12, 0), st, settings, send)       # 3.5 sending hours: Monday at noon
+    assert [s for s, _ in sent] == ["Gmail account 1 (acc1@gmail.com) has stopped sending"]
+    m = r.market(settings)
+    assert r.sending_seconds(m, last, at(IST, 2026, 12, 21, 12, 0)) == 3.5 * 3600
+    assert r.sending_seconds(m, at(IST, 2026, 12, 18, 8, 0), at(IST, 2026, 12, 19, 18, 0)) == 16 * 3600
+
+
 def test_a_quiet_account_whose_runs_are_ok_is_reported_only_after_8_hours(tmp_path, monkeypatch):
     now = at(IST, 2026, 12, 9, 15, 0)
     r, settings, sent, send = owner_setup(tmp_path, monkeypatch, [now - 4 * 3600])
@@ -583,10 +606,10 @@ def test_a_quiet_account_whose_runs_are_ok_is_reported_only_after_8_hours(tmp_pa
     assert [s for s, _ in sent] == ["Gmail account 1 (acc1@gmail.com) has stopped sending"]   # a failure: at 3 hours
     sent.clear()
     (tmp_path / "b").mkdir()
-    r2, settings2, sent2, send2 = owner_setup(tmp_path / "b", monkeypatch, [now - 9 * 3600])
+    r2, settings2, sent2, send2 = owner_setup(tmp_path / "b", monkeypatch, [now - 26 * 3600])   # 10 sending hours
     r2.owner_checks(now, {"scheduler": {"started": now - 2 * 86400}, "jobs": {"emails": {"result": "ok"}},
                           "alerts": {"daily": "2026-12-09"}}, settings2, send2)
-    assert [s for s, _ in sent2] == ["Gmail account 1 (acc1@gmail.com) has stopped sending"]  # ok but 9 hours: tell
+    assert [s for s, _ in sent2] == ["Gmail account 1 (acc1@gmail.com) has stopped sending"]  # ok but 10 hours: tell
 
 
 def test_the_report_shows_gmail_blocks_apart_and_the_7_day_reply_rate_against_5_percent(tmp_path, monkeypatch):

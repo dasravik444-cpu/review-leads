@@ -10,7 +10,7 @@ unless it says MARKET=us; leadgen/market.py), so the lead jobs move out of their
                        India market                         US market
     update             06:30                                11:00      the newest version (kept only when it starts
                                                                        cleanly, else the old one stays)
-    emails             every hour, 00:05 ... 23:05          09:35 ... 15:35 Chicago time, Monday to Friday
+    emails             09:05 ... 16:05, Mon - Sat           09:35 ... 15:35 Chicago time, Monday to Friday
                                                                        (about 8 PM to 2 AM India time)
     leads              01:00 (up to 3 hours)                13:00      the city whose campaign is under way (else the
                                                                        next one), then 30 minutes of e-mail hunt
@@ -83,7 +83,7 @@ NETWORK_WAIT_MINUTES = 10
 OFFLINE_RETRIES, OFFLINE_RETRY_MINUTES = 6, 30    # no internet: again every 30 minutes, 6 times
 # The lead jobs' times (India time), out of the way of the market's e-mail hours.
 # India: the lead search at night (01:00, up to about 3 hours, then the e-mail hunt), so new leads are in the Sheet
-# before the first e-mails at 07:05.
+# before the first e-mails at 09:05.
 LEAD_TIMES = {"in": {"update": "06:30", "leads": "01:00", "hunt": "04:30", "backup": "00:30"},
               "us": {"update": "11:00", "leads": "13:00", "hunt": "17:30", "backup": "00:30"}}
 
@@ -92,7 +92,8 @@ def make_jobs(m: markets.Market) -> dict[str, Job]:
     t = LEAD_TIMES[m.code]
     return {j.name: j for j in [
         Job("update", "Update", (t["update"],), INDIA, timeout_min=20, switch="ROBOT_AUTO_UPDATE"),
-        Job("emails", "E-mails", m.email_slots, m.tz, weekdays=m.days, timeout_min=58, switch="ROBOT_EMAILS"),
+        Job("emails", "E-mails", m.email_slots, m.tz, weekdays=m.email_days or m.days, timeout_min=58,
+            switch="ROBOT_EMAILS"),
         Job("leads", "Lead search", (t["leads"],), INDIA, timeout_min=0, switch="ROBOT_LEADS"),   # timeout: per city
         Job("hunt", "E-mail hunt", (t["hunt"],), INDIA, timeout_min=80, switch="ROBOT_LEADS"),
         Job("backup", "Backup", (t["backup"],), INDIA, timeout_min=20),
@@ -529,6 +530,26 @@ def day_numbers(db: Path, since: float) -> dict:
     return out
 
 
+def sending_seconds(m: markets.Market, start: float, end: float) -> float:
+    """Seconds of the market's e-mail hours (email_hours on email_days) between two moments; for a market without
+    e-mail hours simply the time between them."""
+    if end <= start:
+        return 0.0
+    if not m.email_hours:
+        return end - start
+    start = max(start, end - 31 * 86400)
+    days = m.days if m.email_days is None else m.email_days
+    total, day, last = 0.0, datetime.fromtimestamp(start, m.tz).date(), datetime.fromtimestamp(end, m.tz).date()
+    while day <= last:
+        if day.weekday() in days:
+            midnight = datetime(day.year, day.month, day.day, tzinfo=m.tz)
+            a = (midnight + timedelta(hours=m.email_hours[0])).timestamp()
+            b = (midnight + timedelta(hours=m.email_hours[1])).timestamp()
+            total += max(0.0, min(end, b) - max(start, a))
+        day += timedelta(days=1)
+    return total
+
+
 def owner_checks(now: float, st: dict, settings: dict, send=None, force_daily: bool = False) -> dict:
     """The e-mails to the owner that are due now (force_daily: the 24-hour report now,  robot mail ). Returns the new
     "alerts" record for the status file."""
@@ -544,6 +565,9 @@ def owner_checks(now: float, st: dict, settings: dict, send=None, force_daily: b
                          + [float((st.get("scheduler") or {}).get("started") or 0)])
         n_accounts = len(gmail_accounts(settings))
         cap = int(email_settings(m).get("max_per_24h") or 0)
+        # Only the sending hours count (the owner, 18 December 2026: 9 AM - 5 PM, Monday to Saturday): no alarm at night
+        # or on a Sunday, and the night and Sunday are not counted as quiet time.
+        sending_now, _ = m.is_email_time(datetime.fromtimestamp(now, m.tz))
         for i, db in enumerate(outreach_dbs(m)[:n_accounts], start=1):
             a, key = account_state(db), f"quiet:{i}"
             who = f"Gmail account {i}" + (f" ({a['address']})" if a["address"] else "")
@@ -558,7 +582,8 @@ def owner_checks(now: float, st: dict, settings: dict, send=None, force_daily: b
             # a "stopped sending" with "last run: ok" almost every day). A failed run or a pause: after `hours`.
             ok_run = str((recs.get("emails") or {}).get("result") or "").startswith("ok") and a["paused_until"] <= now
             wait_h = max(hours, PACING_ALERT_HOURS) if ok_run else hours
-            if not busy and not at_cap and now - max(a["last"], others_end) > wait_h * 3600:
+            if sending_now and not busy and not at_cap and \
+                    sending_seconds(m, max(a["last"], others_end), now) > wait_h * 3600:
                 if now - float((alerts.get(key) or {}).get("at") or 0) < 12 * 3600:
                     continue
                 why = (f"The robot paused it until {fmt(a['paused_until'])}: {a['reason']}.\n"

@@ -172,7 +172,7 @@ def working_hours(now: datetime | None = None) -> tuple[bool, str]:
 
 
 def email_time(now: datetime | None = None) -> tuple[bool, str]:
-    """When e-mails may go out (India: around the clock, by the sending plan; US: its office hours)."""
+    """When e-mails may go out (India: 9 AM - 5 PM, Monday to Saturday, by the sending plan; US: its office hours)."""
     return market().is_email_time(now)
 
 
@@ -463,7 +463,7 @@ def cmd_emails(a) -> int:
     ok, when = email_time()
     if not ok and not a.now and not a.check:
         print(f"It is {when}: outside office hours in {m.name}.\n"
-              f"E-mails that arrive at night look like spam. Run this again then ({m.india_time}),\n"
+              f"E-mails that arrive at night look like spam. Run this again then ({m.email_india_time or m.india_time}),\n"
               "or add --now to send anyway.")
         return 0
     accounts = gmail_accounts() or [(os.environ.get("OUTREACH_GMAIL_ADDRESS", ""), "")]
