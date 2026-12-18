@@ -96,8 +96,14 @@ def test_india_market_office_hours_cities_and_files(monkeypatch, tmp_path):
     assert not lr.working_hours(datetime(2026, 10, 12, 21, 0, tzinfo=ist))[0]                 # not at night
     assert lr.working_hours(datetime(2026, 10, 12, 7, 0, tzinfo=ist))[0]                       # from 7 AM
     assert not lr.working_hours(datetime(2026, 10, 12, 6, 30, tzinfo=ist))[0]                 # not before
-    # e-mails: around the clock, by the sending plan (WhatsApp keeps the daytime hours above)
-    assert lr.email_time(datetime(2026, 10, 12, 3, 0, tzinfo=ist))[0]
+    # e-mails (18 Dec 2026): 9 AM - 5 PM India time, Monday to Saturday (WhatsApp keeps the hours above)
+    assert not lr.email_time(datetime(2026, 10, 12, 3, 0, tzinfo=ist))[0]
+    assert not lr.email_time(datetime(2026, 10, 12, 8, 59, tzinfo=ist))[0]
+    assert lr.email_time(datetime(2026, 10, 12, 9, 0, tzinfo=ist)) == (True, "Monday 09:00 in India")
+    assert lr.email_time(datetime(2026, 10, 12, 16, 59, tzinfo=ist))[0]
+    assert not lr.email_time(datetime(2026, 10, 12, 17, 0, tzinfo=ist))[0]
+    assert lr.email_time(datetime(2026, 10, 10, 11, 0, tzinfo=ist))[0]                       # Saturday
+    assert not lr.email_time(datetime(2026, 10, 11, 11, 0, tzinfo=ist))[0]                   # not on Sunday
     us = lr.markets.MARKETS["us"]
     assert us.is_email_time(datetime(2026, 10, 12, 3, 0, tzinfo=ist)) == us.is_working_time(datetime(2026, 10, 12, 3, 0, tzinfo=ist))
     assert lr.fleet()[:5] == ["bengaluru", "kolkata", "chennai", "delhi", "mumbai"]

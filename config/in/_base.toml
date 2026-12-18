@@ -130,7 +130,7 @@ website = ""
 notify_email = ""
 
 [outreach.email]
-# On since 11 October 2026. Every day, every hour, around the clock.
+# On since 11 October 2026. Since 18 December 2026 only 9 AM - 5 PM India time, Monday to Saturday (below).
 enabled = true
 # Your sending plan (11 October 2026), for EACH Gmail account in settings.txt (two accounts: twice as many e-mails,
 # each account to its own businesses), counted from its first e-mail run after the update (hours -> e-mails):
@@ -164,9 +164,14 @@ pause_bounce_rate = 0.12   # 12% or more of at least 60 e-mails (and at least 8 
 pause_min_sends = 60       # sending pauses 12 hours and then starts afresh (judged on the new e-mails only)
 pause_min_bounces = 8
 bounce_pause_hours = 12
-window_start = "00:00"
-window_end = "23:59"
-days = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+# Sending hours (the owner, 18 December 2026): every e-mail, follow-ups too, between 9 AM and 5 PM India time, Monday
+# to Saturday (Sunday is not a working day for most businesses; add "sun" to send on Sundays again). It was around the
+# clock, every day. The sending plan above still decides how many: what is not sent at night goes out in the day, never
+# more than max_per_run in one hourly run nor max_per_24h in any 24 hours. Keep leadgen/market.py (email_hours,
+# email_days) the same.
+window_start = "09:00"
+window_end = "17:00"
+days = ["mon", "tue", "wed", "thu", "fri", "sat"]
 # The relaunch (11 December 2026, Ravik): 3 e-mails in all - the first, then day 4 and day 9, each follow-up adding
 # one new fact.
 follow_up_days = [4, 9]

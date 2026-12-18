@@ -57,6 +57,9 @@ def test_india_city_files_premium_five_kinds_own_tabs_and_no_overlap():
     assert sorted(fleet["cities"]) == sorted(Path(f).stem for f in files)
 
 
+M_DAY = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+
+
 def test_india_outreach_has_its_own_tabs_no_prices_and_runs_every_day():
     cfg = load_config(str(ROOT / "config" / "in" / "outreach.toml"))
     o = cfg["outreach"]
@@ -65,7 +68,7 @@ def test_india_outreach_has_its_own_tabs_no_prices_and_runs_every_day():
     # no price in what businesses read (15 October 2026): the offer line says what we do
     assert o["offer"] == "We also track your new Google reviews every month."
     assert o["email"]["enabled"] is True                             # on since 11 October 2026
-    assert o["email"]["days"] == ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+    assert o["email"]["days"] == ["mon", "tue", "wed", "thu", "fri", "sat"]          # 18 Dec 2026: not on Sundays
     e = o["email"]
     # your sending plan (2 December 2026, after Gmail put das.ravik002 in spam): 100 a day per Gmail account, evenly
     from leadgen.outreach import plan as P
@@ -78,7 +81,11 @@ def test_india_outreach_has_its_own_tabs_no_prices_and_runs_every_day():
     assert e["max_bounces_per_day"] >= 0.09 * e["max_per_24h"] and e["bounce_pause_hours"] == 12
     assert e["min_gap_seconds"] >= 60 and e["spread_minutes"] * 60 <= e["run_budget_minutes"] * 60
     assert e["max_per_run"] * e["min_gap_seconds"] <= e["run_budget_minutes"] * 60     # a full catch-up run fits too
-    assert (e["window_start"], e["window_end"]) == ("00:00", "23:59")                  # around the clock
+    assert (e["window_start"], e["window_end"]) == ("09:00", "17:00")                  # 18 Dec 2026: 9 to 5 India time
+    from leadgen import market as M
+
+    m = M.MARKETS["in"]                                         # the robot's e-mail runs agree with the campaign
+    assert m.email_hours == (9.0, 17.0) and [M_DAY[d] for d in m.email_days] == e["days"]
     w = o["whatsapp"]
     assert w["include_mobiles"] is True and w["include_landlines"] is True     # every phone number is tried
     assert (w["start_per_day"], w["step"], w["step_every_days"], w["max_per_day"]) == (10, 5, 1, 40)

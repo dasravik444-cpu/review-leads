@@ -64,7 +64,7 @@ unless `settings` says `MARKET=us`; each market has its own cities, its own tabs
 | When (India time) | India (the default) | US (`MARKET=us`) |
 |---|---|---|
 | newest version (kept only if it starts cleanly) | 06:30 | 11:00 |
-| e-mails: first e-mails with the PDF, follow-ups, replies and bounces; fills the WhatsApp Queue | every hour, around the clock (00:05 - 23:05), by the sending plan | every hour 09:35 - 15:35 Chicago time, Monday to Friday (20:05 - 02:05 India time; from 1 November 21:05 - 03:05) |
+| e-mails: first e-mails with the PDF, follow-ups, replies and bounces; fills the WhatsApp Queue | every hour 09:05 - 16:05, Monday to Saturday (sending stops at 17:00), by the sending plan | every hour 09:35 - 15:35 Chicago time, Monday to Friday (20:05 - 02:05 India time; from 1 November 21:05 - 03:05) |
 | lead search: the city whose campaign is under way (else the next one), then 30 minutes of e-mail hunt (Austin gave 2,171 businesses) | 01:00 (at night, so the new leads are in the Sheet before the 7 AM e-mails), up to 3 hours (about 1,000 businesses a day; it stops sooner when the day's share is done) | 13:00, 1 hour |
 | an hour more of e-mail hunt for businesses of earlier cities that still have no e-mail | 04:30 | 17:30 |
 | a backup of its memory into the tablet's Documents folder (`review-leads-backup`, last 7 days) | 00:30 | 00:30 |
@@ -83,7 +83,7 @@ these kinds the open map data has there. `ROBOT_LEAD_MINUTES=240` in `settings` 
 its first e-mail run after the update: 50 in the first 6 hours, 75 in the next 6, then 100, 100 (325 in the first
 24 hours); 100 and 120 in the next two 12 hours; 125 and 150 in the two after; then 200 every 12 hours (400 a day).
 Follow-ups count in these numbers. With two Gmail accounts each sends this much (twice the e-mails in all, each to
-its own businesses). The robot sends every hour around the clock, each hour's e-mails spread evenly over 45 minutes
+its own businesses). The robot sends every hour from 09:05 to 16:05, Monday to Saturday, each hour's e-mails spread evenly over 45 minutes
 (17 e-mails: one every 2.5 minutes or so), never closer than one minute apart from one account; the runs it misses
 while it searches for leads at night are made up by the next ones. `robot status` shows where the plan stands. The
 US: 15 a day, rising by 5 every 3 sending days to 40.
@@ -139,7 +139,7 @@ Gmail app passwords). There: Termux, the one-paste setup (step 2 above), `move i
 same way. On mobile data: each e-mail carries the PDF (0.4 MB), so 800 e-mails are about 400 MB a day.
 
 **By hand instead:** `leads` finds businesses (3 cities, about 4½ hours; `leads --count 1` one city), `emails` sends
-this hour's share of the day's e-mails (India: **around the clock, every day**; US: about
+this hour's share of the day's e-mails (India: **9 AM - 5 PM, Monday to Saturday**; US: about
 **8 PM - 3 AM India time** on US working days). A command typed
 while the robot is on a job says so (`Busy: e-mail sending (the robot, since 22:09 India time)`): try again later.
 `import` instead waits for that job to finish and then runs by itself. `whatsapp` goes through today's WhatsApp
