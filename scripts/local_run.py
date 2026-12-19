@@ -172,7 +172,7 @@ def working_hours(now: datetime | None = None) -> tuple[bool, str]:
 
 
 def email_time(now: datetime | None = None) -> tuple[bool, str]:
-    """When e-mails may go out (India: 9 AM - 5 PM, Monday to Saturday, by the sending plan; US: its office hours)."""
+    """When e-mails may go out (India: 7 AM - 8 PM, mostly 9-5, Monday to Saturday, by the sending plan; US: office hours)."""
     return market().is_email_time(now)
 
 

@@ -64,5 +64,6 @@ ar help  lists them; android/setup.sh writes it). They are not a programmer: giv
   the 24-hour report at once and prints where it went (a test).
 - The PDF: by e-mail only to those who say yes (since 11 December 2026); still in every WhatsApp chat.
 - WhatsApp is sent by hand from the device (`whatsapp`, 7 AM - 9 PM); missed days pile up (up to 7 days' worth).
-- Sending hours (Ravik, 18 December 2026): e-mails, follow-ups too, only 9 AM - 5 PM India time, Monday to Saturday
-  (config/in/_base.toml window/days and leadgen/market.py email_hours/email_days, kept the same). WhatsApp hours unchanged.
+- Sending hours (Ravik, 18-19 December 2026), India time, Monday to Saturday: about 72% of the e-mails 9 AM - 5 PM
+  (core_share), follow-ups and leftovers 7-9 AM and 5-8 PM (edge_start/edge_end), never at night; max_per_24h unchanged
+  (config/in/_base.toml and leadgen/market.py email_hours/email_days, kept the same). WhatsApp hours unchanged.

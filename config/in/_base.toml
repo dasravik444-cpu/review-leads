@@ -130,7 +130,7 @@ website = ""
 notify_email = ""
 
 [outreach.email]
-# On since 11 October 2026. Since 18 December 2026 only 9 AM - 5 PM India time, Monday to Saturday (below).
+# On since 11 October 2026. Since 18-19 December 2026: 7 AM - 8 PM India time, mostly 9 AM - 5 PM, Monday to Saturday.
 enabled = true
 # Your sending plan (11 October 2026), for EACH Gmail account in settings.txt (two accounts: twice as many e-mails,
 # each account to its own businesses), counted from its first e-mail run after the update (hours -> e-mails):
@@ -169,8 +169,14 @@ bounce_pause_hours = 12
 # clock, every day. The sending plan above still decides how many: what is not sent at night goes out in the day, never
 # more than max_per_run in one hourly run nor max_per_24h in any 24 hours. Keep leadgen/market.py (email_hours,
 # email_days) the same.
+# Ravik, 19 December 2026: most of the day's e-mails (core_share, about 72%) between 9 AM and 5 PM; follow-ups and
+# what is left over also 7-9 AM and 5-8 PM (edge_start, edge_end), never at night. At most max_per_24h a day, as before;
+# outside 9-5 a run sends at most the day's 28% spread over those 5 hours (about 6 an hour at 100 a day).
 window_start = "09:00"
 window_end = "17:00"
+edge_start = "07:00"
+edge_end = "20:00"
+core_share = 0.72
 days = ["mon", "tue", "wed", "thu", "fri", "sat"]
 # The relaunch (11 December 2026, Ravik): 3 e-mails in all - the first, then day 4 and day 9, each follow-up adding
 # one new fact.

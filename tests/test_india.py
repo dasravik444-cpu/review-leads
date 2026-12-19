@@ -81,11 +81,13 @@ def test_india_outreach_has_its_own_tabs_no_prices_and_runs_every_day():
     assert e["max_bounces_per_day"] >= 0.09 * e["max_per_24h"] and e["bounce_pause_hours"] == 12
     assert e["min_gap_seconds"] >= 60 and e["spread_minutes"] * 60 <= e["run_budget_minutes"] * 60
     assert e["max_per_run"] * e["min_gap_seconds"] <= e["run_budget_minutes"] * 60     # a full catch-up run fits too
-    assert (e["window_start"], e["window_end"]) == ("09:00", "17:00")                  # 18 Dec 2026: 9 to 5 India time
+    # 18-19 Dec 2026: about 72% of the e-mails 9 to 5 India time, follow-ups and leftovers 7-9 AM and 5-8 PM
+    assert (e["window_start"], e["window_end"], e["edge_start"], e["edge_end"]) == ("09:00", "17:00", "07:00", "20:00")
+    assert e["core_share"] == 0.72
     from leadgen import market as M
 
     m = M.MARKETS["in"]                                         # the robot's e-mail runs agree with the campaign
-    assert m.email_hours == (9.0, 17.0) and [M_DAY[d] for d in m.email_days] == e["days"]
+    assert m.email_hours == (7.0, 20.0) and [M_DAY[d] for d in m.email_days] == e["days"]
     w = o["whatsapp"]
     assert w["include_mobiles"] is True and w["include_landlines"] is True     # every phone number is tried
     assert (w["start_per_day"], w["step"], w["step_every_days"], w["max_per_day"]) == (10, 5, 1, 40)

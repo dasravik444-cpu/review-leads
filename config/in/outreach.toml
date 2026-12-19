@@ -5,7 +5,7 @@ include = ["../shared/categories.toml", "_base.toml"]
 
 [campaign]
 id = "in-outreach"
-timezone = "Asia/Kolkata"         # e-mails go out 09:00-17:00 India time, Monday to Saturday (_base.toml)
+timezone = "Asia/Kolkata"         # e-mails 07:00-20:00 India time, mostly 09:00-17:00, Monday to Saturday (_base.toml)
 lead_id_prefix = "IN"
 
 [area]

@@ -92,6 +92,23 @@ def _id_num(lead_id: str) -> int:
     return int(digits) if digits else 10**9
 
 
+def _edges(e: dict) -> tuple[str, str]:
+    """The first and last minute of a sending day: edge_start/edge_end, else the window itself."""
+    return str(e.get("edge_start") or e["window_start"]), str(e.get("edge_end") or e["window_end"])
+
+
+def edge_weight(e: dict) -> float:
+    """How much an hour around the window counts against one inside it, so that a whole day sends about core_share
+    of its e-mails inside (0 = nothing around it)."""
+    first, last = _edges(e)
+    core = _minutes(e["window_end"]) - _minutes(e["window_start"])
+    edge = (_minutes(e["window_start"]) - _minutes(first)) + (_minutes(last) - _minutes(e["window_end"]))
+    share = float(e.get("core_share", 1.0))
+    if share >= 1.0 or edge <= 0:
+        return 0.0
+    return (1 - share) / share * core / edge
+
+
 class Outreach:
     def __init__(self, cfg, store, *, client=None, sender=None, inbox=None, live: bool | None = None,
                  max_emails: int | None = None, now_fn=time.time, sleep_fn=time.sleep, rng=None, use_sheet: bool = True,
@@ -541,16 +558,49 @@ class Outreach:
         return max(0, cap - sent)
 
     def _window(self, local: datetime) -> tuple[bool, str, datetime]:
+        """(may e-mails go out now, why not, when today's sending ends). Sending hours are window_start..window_end and,
+        for follow-ups and what is left over, edge_start..edge_end around them (owner, 19 Dec 2026)."""
         e = self.o["email"]
-        end = local.replace(hour=_minutes(e["window_end"]) // 60, minute=_minutes(e["window_end"]) % 60, second=0, microsecond=0)
+        first, last = _edges(e)
+        end = local.replace(hour=_minutes(last) // 60, minute=_minutes(last) % 60, second=0, microsecond=0)
         if DAY_NAMES[local.weekday()] not in e["days"]:
             return False, "not a sending day", end
         if local.date().isoformat() in [str(d) for d in e.get("skip_dates") or []]:
             return False, "date listed in skip_dates", end
-        now_m = local.hour * 60 + local.minute
-        if not _minutes(e["window_start"]) <= now_m < _minutes(e["window_end"]):
-            return False, f"outside sending hours ({e['window_start']}-{e['window_end']})", end
+        if not self._phase(local):
+            return False, f"outside sending hours ({first}-{last})", end
         return True, "", end
+
+    def _phase(self, local: datetime) -> str:
+        """"core" in window_start..window_end, "edge" in the hours around it (edge_start, edge_end), "" otherwise."""
+        e = self.o["email"]
+        first, last = _edges(e)
+        now_m = local.hour * 60 + local.minute
+        if _minutes(e["window_start"]) <= now_m < _minutes(e["window_end"]):
+            return "core"
+        return "edge" if _minutes(first) <= now_m < _minutes(last) else ""
+
+    def _run_share(self, local: datetime, end: datetime) -> float:
+        """This hourly run's part of what is left of today: an hour in the window counts 1, one around it less
+        (edge_weight), so that a whole day sends about core_share of its e-mails in the window."""
+        w_edge = edge_weight(self.o["email"])
+        weights, t = [], local
+        while t < end:
+            p = self._phase(t)
+            weights.append(1.0 if p == "core" else w_edge if p == "edge" else 0.0)
+            t += timedelta(hours=1)
+        total = sum(weights)
+        return weights[0] / total if weights and total > 0 else 1.0
+
+    def _phase_quota(self, per_day: int, local: datetime) -> int:
+        """What this run may send so that the day's e-mails split about core_share in the window and the rest around
+        it: what is left of the day's e-mails times this run's part of the runs still to come today (_run_share; an
+        hour in the window counts more). A run missed earlier today is made up by the later ones."""
+        midnight = local.replace(hour=0, minute=0, second=0, microsecond=0)
+        sent = self.store.scalar("SELECT COUNT(*) FROM sends WHERE sent_at>=? AND status IN ('sent','invalid')",
+                                 (midnight.timestamp(),), 0)
+        _ok, _why, end = self._window(local)
+        return max(0, math.ceil((per_day - sent) * self._run_share(local, end)))
 
     def _send_emails(self) -> None:
         e = self.o["email"]
@@ -608,8 +658,9 @@ class Outreach:
             self.notes.append(f"no e-mails sent: {problem}")
             self.code = max(self.code, 2)
             return
-        runs_left = max(1, math.ceil((end - local).total_seconds() / 3600))
-        n = min(e["max_per_run"], remaining if planned is not None else math.ceil(remaining / runs_left))
+        n = min(e["max_per_run"], remaining if planned is not None else math.ceil(remaining * self._run_share(local, end)))
+        if planned is not None and edge_weight(e) > 0 and self.max_emails is None:
+            n = min(n, self._phase_quota(cap, local))   # about core_share in the window (owner, 19 Dec 2026)
         if self.max_emails is not None:
             n = min(self.max_emails, remaining)
         batch = self._pick(n)
