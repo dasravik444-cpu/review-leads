@@ -41,7 +41,7 @@ PRIORITY_RANK = {"high": 0, "medium": 1, "low": 2}
 AUTO_REPLY_SECONDS = 120        # a "reply" within 2 minutes of our e-mail is a machine's (the relaunch, 11 Dec 2026)
 PDF_REPLY = """{greeting}
 
-Thank you! As you asked, here is the 2-page overview (PDF, attached). The most relevant answer for {business}, what we would do first and what it would change for you, is easiest to give on a quick 5-minute call. You can call me on {sender_phone} whenever suits you, or if you are free, we can do a short Google Meet instead: just reply with a time.
+Thank you! As you asked, here is the 2-page overview (PDF, attached). The most relevant answer for {business}, what we would do first and what it would change for you, is easiest to give on a quick 5-minute call. You can call or WhatsApp me on {sender_phone} whenever suits you, or if you are free, we can do a short Google Meet instead: just reply with a time.
 
 {sender_first}
 {footer}"""
