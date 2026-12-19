@@ -1304,6 +1304,10 @@ def test_a_yes_gets_the_2_page_overview_once_and_a_machine_does_not(tmp_path):
     assert len(leaf) == 2 and leaf[1]["Subject"].startswith("Re:") and "2-page overview (PDF, attached)" in body_text(leaf[1])
     assert leaf[1]["In-Reply-To"] == first["hi@leafcafe.in"]["Message-ID"]
     assert [a.get_filename() for a in leaf[1].iter_attachments()] == ["Aurenflow-overview.pdf"]
+    reply = body_text(leaf[1])                         # it closes on a call (Ravik, 19 Dec 2026)
+    assert "for Leaf Cafe" in reply and "quick 5-minute call" in reply and "short Google Meet" in reply
+    phone = india_cfg()["outreach"]["sender"]["phone"]
+    assert phone and f"call me on {phone}" in reply
     assert len(smtp.to("hi@brewcorner.in")) == 1 and s["positive"] == 1 and s["other"] == 0       # the desk: automatic
     clock.t = ts(2026, 12, 12, 15)
     run()

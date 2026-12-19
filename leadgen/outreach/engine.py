@@ -41,7 +41,7 @@ PRIORITY_RANK = {"high": 0, "medium": 1, "low": 2}
 AUTO_REPLY_SECONDS = 120        # a "reply" within 2 minutes of our e-mail is a machine's (the relaunch, 11 Dec 2026)
 PDF_REPLY = """{greeting}
 
-Thank you! Here is the 2-page overview (PDF, attached). Would a 10-minute call this week suit you? Just reply with a good time, or WhatsApp me on {sender_phone}.
+Thank you! As you asked, here is the 2-page overview (PDF, attached). The most relevant answer for {business}, what we would do first and what it would change for you, is easiest to give on a quick 5-minute call. You can call me on {sender_phone} whenever suits you, or if you are free, we can do a short Google Meet instead: just reply with a time.
 
 {sender_first}
 {footer}"""
@@ -1270,7 +1270,7 @@ class Outreach:
         try:
             h = localai.reply_help(business=str(r.get("business") or ""), their_text=str(r.get("text") or ""),
                                    our_business=str(s.get("business") or ""), sender_name=str(s.get("name") or ""),
-                                   offer=AI_OFFER, rules=AI_RULES)
+                                   offer=AI_OFFER, rules=AI_RULES, phone=str(s.get("phone") or ""))
         except Exception:  # noqa: BLE001 - the AI must never stop an e-mail run
             return ""
         return ("\n" + localai.describe(h)) if h else ""
