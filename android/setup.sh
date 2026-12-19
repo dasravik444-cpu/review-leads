@@ -8,7 +8,7 @@
 #   settings  open your settings (settings.txt) to fill in
 #   check     test the Google Sheet and Gmail
 #   leads     find businesses in the next cities (India, or the US with MARKET=us) and their e-mail addresses
-#   emails    send this hour's e-mails (India: 9 AM - 5 PM, Monday to Saturday)
+#   emails    send this hour's e-mails (India: 7 AM - 8 PM, mostly 9 AM - 5 PM, Monday to Saturday)
 #   import    lead lists from GitHub (leads-<city>.zip) and your PDF, from your Download folder
 #   update    get the newest version of the robot
 #   report    e-mails sent per day, bounces, replies (interested / middle / no) and who replied

@@ -81,5 +81,6 @@ The owner asked to bring every outreach robot to the same level as WorldReach (t
 - SENDING_PLAN=safe in settings.txt: about 35 a day per account (10, 20, 30 a day for a new one), at most 40 in 24
   hours (engine.SAFE_PLAN). Empty = the plan in config/in/_base.toml (100 a day). Volume stays the owner's call.
 - On the laptop the night's lead search runs 60 minutes longer and the e-mail hunt 60 minutes.
-- Sending hours (Ravik, 18 December 2026): e-mails, follow-ups too, only 9 AM - 5 PM India time, Monday to Saturday
-  (config/in/_base.toml window/days and leadgen/market.py email_hours/email_days, kept the same). WhatsApp hours unchanged.
+- Sending hours (Ravik, 18-19 December 2026), India time, Monday to Saturday: about 72% of the e-mails 9 AM - 5 PM
+  (core_share), follow-ups and leftovers 7-9 AM and 5-8 PM (edge_start/edge_end), never at night; max_per_24h unchanged
+  (config/in/_base.toml and leadgen/market.py email_hours/email_days, kept the same). WhatsApp hours unchanged.

@@ -51,14 +51,14 @@ class Market:
 
 MARKETS = {
     # India: WhatsApp messages every day, 7 AM - 9 PM (15 October 2026: restaurants, cafés and bars are open in the
-    # evening). E-mails (the owner, 18 December 2026): 9 AM - 5 PM India time, Monday to Saturday, by your sending plan
-    # (config/in/_base.toml [outreach.email] plan, window_start/window_end/days: keep them the same as here); the runs
-    # at 09:05 ... 16:05, the last one stopping at 17:00.
+    # evening). E-mails (the owner, 18-19 December 2026): 7 AM - 8 PM India time, about 72% of them 9 AM - 5 PM, Monday
+    # to Saturday, by your sending plan (config/in/_base.toml [outreach.email] plan, edge_start/edge_end/days: keep
+    # them the same as here); the runs at 07:05 ... 19:05, the last one stopping at 20:00.
     "in": Market(code="in", name="India", tz=ZoneInfo("Asia/Kolkata"), place="India", days=(0, 1, 2, 3, 4, 5, 6),
-                 hours=(7.0, 21.0), email_slots=tuple(f"{h:02d}:05" for h in range(9, 17)),
+                 hours=(7.0, 21.0), email_slots=tuple(f"{h:02d}:05" for h in range(7, 20)),
                  outreach_db="outreach-in.sqlite", pdf_suffix="-in", own_pdfs=("Aurenflow-AR-India*.pdf", "aurenflow-ads-india*.pdf", "aurenflow.india*.pdf", "Aurenflow-India-overview*.pdf"),
-                 india_time="7 AM - 9 PM, every day", email_hours=(9.0, 17.0), email_days=(0, 1, 2, 3, 4, 5),
-                 email_india_time="9 AM - 5 PM, Monday to Saturday"),
+                 india_time="7 AM - 9 PM, every day", email_hours=(7.0, 20.0), email_days=(0, 1, 2, 3, 4, 5),
+                 email_india_time="7 AM - 8 PM, mostly 9 AM - 5 PM, Monday to Saturday"),
     "us": Market(code="us", name="the US", tz=ZoneInfo("America/Chicago"), place="Chicago", days=(0, 1, 2, 3, 4),
                  hours=(8.5, 16.5), email_slots=tuple(f"{h:02d}:35" for h in range(9, 16)),
                  outreach_db="outreach.sqlite", pdf_suffix="",
