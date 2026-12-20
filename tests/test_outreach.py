@@ -1214,7 +1214,8 @@ def india_store(tmp_path, name="o.sqlite"):
     return store
 
 
-def test_the_first_e_mail_is_short_local_one_offer_without_the_pdf_and_asks_to_send_the_overview(tmp_path):
+def test_the_first_e_mail_is_short_local_one_offer_and_carries_the_brochure(tmp_path):
+    """The relaunch's short words (11 Dec 2026); since 20 Dec 2026 (the owner) with the 3-page brochure attached."""
     from leadgen.outreach.mailer import body_text
 
     leads = [lead(1, "Cult Gym", email="hi@cultgym.in", category="Gym / Fitness studio", priority="High"),
@@ -1230,10 +1231,10 @@ def test_the_first_e_mail_is_short_local_one_offer_without_the_pdf_and_asks_to_s
     assert len(smtp.sent) == 3
     for m in smtp.sent:
         text = body_text(m)
-        assert not list(m.iter_attachments())                                   # no PDF on the first e-mail
-        assert len(text.split()) < 90, len(text.split())                        # under 90 words, footer included
-        assert "Shall I send the 2-page overview?" in text and "Salt Lake" in text
-        assert "{" not in text and "₹" not in text and "attached" not in text
+        assert [a.get_filename() for a in m.iter_attachments()] == ["Aurenflow-overview.pdf"]      # the brochure
+        assert len(text.split()) < 100, len(text.split())                       # still short, footer included
+        assert "The 3-page overview is attached." in text and "Salt Lake" in text
+        assert "{" not in text and "₹" not in text and "Shall I send" not in text
     by = {m["To"]: m for m in smtp.sent}
     assert "new members" in body_text(by["hi@cultgym.in"]) and "new guests" in body_text(by["hi@leafcafe.in"])
     assert by["hi@cultgym.in"]["Subject"] in ("new members for Cult Gym", "a quick question about Cult Gym",
@@ -1259,7 +1260,7 @@ def test_three_e_mails_in_all_on_day_4_and_day_9_each_with_one_new_fact(tmp_path
     run()
     assert [m["Subject"].startswith("Re:") for m in smtp.sent] == [False, True, True]     # 3 in all
     second, third = body_text(smtp.sent[1]), body_text(smtp.sent[2])
-    assert "one number:" in second and "past guests" in second and "Shall I send the 2-page overview?" in second
+    assert "one number:" in second and "past guests" in second and "Shall I send the 3-page overview?" in second
     assert "You approve every ad and every message" in third and "I won't write again" in third
 
 
@@ -1301,7 +1302,7 @@ def test_a_yes_gets_the_2_page_overview_once_and_a_machine_does_not(tmp_path):
     leaf = smtp.to("hi@leafcafe.in")
     from leadgen.outreach.mailer import body_text
 
-    assert len(leaf) == 2 and leaf[1]["Subject"].startswith("Re:") and "2-page overview (PDF, attached)" in body_text(leaf[1])
+    assert len(leaf) == 2 and leaf[1]["Subject"].startswith("Re:") and "3-page overview (PDF, attached)" in body_text(leaf[1])
     assert leaf[1]["In-Reply-To"] == first["hi@leafcafe.in"]["Message-ID"]
     assert [a.get_filename() for a in leaf[1].iter_attachments()] == ["Aurenflow-overview.pdf"]
     reply = body_text(leaf[1])                         # it closes on a call (Ravik, 19 Dec 2026)
@@ -1362,3 +1363,23 @@ def test_the_laptops_ai_adds_a_suggested_answer_to_the_owners_alert(tmp_path, mo
     text = smtp.to("owner@example.com")[0].get_content()
     assert "The laptop's AI reads this as: interested - Wants the price list." in text and "Hi Asha, gladly." in text
     assert asked[0]["their_text"].startswith("Yes please") and "price" in asked[0]["rules"]
+
+
+def test_with_the_brochure_the_follow_ups_carry_it_too_and_say_so(tmp_path):
+    """The owner (20 Dec 2026): every outreach e-mail carries the brochure, the follow-ups too."""
+    from leadgen.outreach.mailer import body_text
+
+    sess, client = sheet_with([lead(1, "Leaf Cafe", email="hi@leafcafe.in", category="Cafe", priority="High")])
+    pdf = tmp_path / "Aurenflow-Business-Ads-v5.pdf"
+    pdf.write_bytes(b"%PDF-1.4 v5")
+    smtp, clock, store = SmtpWorld(), Clock(ts(2026, 12, 12, 11)), india_store(tmp_path)
+    run = lambda: runner(india_cfg(), store, client, clock, smtp, attach=[str(pdf)]).run()  # noqa: E731
+    for t in (ts(2026, 12, 12, 11), ts(2026, 12, 16, 11, 30), ts(2026, 12, 21, 11, 30)):
+        clock.t = t
+        run()
+    assert len(smtp.sent) == 3
+    for m in smtp.sent:
+        assert [(a.get_filename(), a.get_content()) for a in m.iter_attachments()] == [("Aurenflow-overview.pdf",
+                                                                                      b"%PDF-1.4 v5")]
+        text = body_text(m)
+        assert "Shall I send" not in text and "I'll send the" not in text and "attached" in text, text

@@ -202,7 +202,12 @@ first = """{greeting}
 # no-PDF e-mail got 14 real asks; benchmark 5% replies, aim 10%): the first e-mail is short (under 90 words), local,
 # ONE offer, no PDF, and ends "Shall I send the 2-page overview?". The PDF goes only to those who say yes, with
 # pdf_reply's words (leadgen/outreach/engine.py _send_overview). first (above) is kept for pdf_on_first = true.
-pdf_on_first = false
+# The owner (20 Dec 2026, reversing the line above): every outreach e-mail carries the approved 3-page Aurenflow
+# brochure (Aurenflow-Business-Ads-v5.pdf, the same file as WorldReach's; put in place by  import ), the first e-mail
+# (still the short first_text_only words; {overview_line} says the overview is attached, or asks "Shall I send the
+# 3-page overview?" if an e-mail goes without it) and the follow-ups, plus the yes reply.
+pdf_on_first = true
+pdf_on_follow_ups = true
 pdf_on_yes = true
 pdf_off_accounts = []            # (2-4 December: das.ravik002 without the PDF - now everyone's first e-mail)
 pdf_off_until = ""
@@ -213,13 +218,13 @@ first_text_only = """{greeting}
 
 {seen_intro} {offer_line}
 
-Shall I send the 2-page overview?
+{overview_line}
 
 {sender_first}
 {footer}"""
 pdf_reply = """{greeting}
 
-Thank you! As you asked, here is the 2-page overview (PDF, attached). The most relevant answer for {business}, what we would do first and what it would change for you, is easiest to give on a quick 5-minute call. You can call or WhatsApp me on {sender_phone} whenever suits you, or if you are free, we can do a short Google Meet instead: just reply with a time.
+Thank you! As you asked, here is the 3-page overview (PDF, attached). The most relevant answer for {business}, what we would do first and what it would change for you, is easiest to give on a quick 5-minute call. You can call or WhatsApp me on {sender_phone} whenever suits you, or if you are free, we can do a short Google Meet instead: just reply with a time.
 
 {sender_first}
 {footer}"""
@@ -236,12 +241,12 @@ follow_ups = ["""{greeting}
 
 A short follow-up with one number: {math}.
 
-Shall I send the 2-page overview?
+{overview_line}
 
 {sender_first}
 {footer}""", """{greeting}
 
-Last note from me. You approve every ad and every message before it goes out, so nothing is sent in {business}'s name without your OK. If that sounds useful, reply "yes" and I'll send the 2-page overview; if not, I won't write again.
+Last note from me. You approve every ad and every message before it goes out, so nothing is sent in {business}'s name without your OK. If that sounds useful, reply "yes" and we'll find 5 minutes for a call (the 3-page overview is attached); if not, I won't write again.
 
 {sender_first}
 {footer}"""]

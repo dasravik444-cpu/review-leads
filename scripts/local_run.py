@@ -307,8 +307,13 @@ def pdf_edition(path: Path) -> str:
         data = path.read_bytes()
     except OSError:
         return ""
-    found = re.search(rb"/Title \([^)]*?edition ([A-Za-z0-9.-]+)\)", data)
+    found = re.search(rb"/Title\s*\([^)]*?edition ([A-Za-z0-9.-]+)\)", data)
     return found.group(1).decode("ascii") if found else ""
+
+
+def series(edition: str) -> str:
+    """ "INT" for the Aurenflow brochure all four robots send (INT-2026-12e), "IN" for AR's own India PDF."""
+    return (edition or "").split("-", 1)[0]
 
 
 def attachment() -> Path:
@@ -319,6 +324,8 @@ def attachment() -> Path:
     own, public = DATA / f"attachment{m.pdf_suffix}.pdf", ROOT / "marketing" / f"pitch{m.pdf_suffix}.pdf"
     if own.is_file() and public.is_file():
         mine, newest = pdf_edition(own), pdf_edition(public)
+        if series(mine) and series(mine) != series(newest):
+            return own          # the shared Aurenflow brochure (owner, 20 Dec 2026): not an older India PDF
         if mine != newest:
             return public
         return own if mine or own.stat().st_mtime >= public.stat().st_mtime else public
@@ -681,12 +688,13 @@ def cmd_import(a) -> int:
     found = lambda pattern: sorted({f for d in folders for f in d.glob(pattern) if f.is_file()},  # noqa: E731
                                    key=lambda f: f.stat().st_mtime)
     m = market()
-    pdfs = sorted((f for pattern in m.own_pdfs for f in found(pattern)), key=lambda f: f.stat().st_mtime)
+    # The newest edition wins, then the newest file (an old copy left in Downloads is never taken by mistake).
+    pdfs = sorted({f for pattern in m.own_pdfs for f in found(pattern)}, key=lambda f: (pdf_edition(f), f.stat().st_mtime))
     if pdfs:                           # needs no lock: an e-mail run going on now reads the old or the new file whole
         own = DATA / f"attachment{m.pdf_suffix}.pdf"
         public = ROOT / "marketing" / f"pitch{m.pdf_suffix}.pdf"
         mine, newest = pdf_edition(pdfs[-1]), pdf_edition(public)
-        if public.is_file() and mine != newest:
+        if public.is_file() and mine != newest and series(mine) == series(newest):
             print(f"Your PDF {pdfs[-1].name} is an older edition ({mine or 'no edition'}; the newest is {newest}), so "
                   "it is NOT used. E-mails and WhatsApp carry the newest PDF from the code until you save the new copy "
                   "of yours into Download and type  import  again.")

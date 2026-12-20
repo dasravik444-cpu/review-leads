@@ -88,7 +88,7 @@ DEFAULTS: dict = {
                   # pdf_on_first: the PDF on first e-mails (false: only to those who say yes, with pdf_reply's words);
                   # first_cities: these cities' leads first (Lead ID prefix or a word of the area/address);
                   # skip_names: business names never e-mailed (on top of [filters] exclude_chains)
-                  "pdf_on_first": True, "pdf_on_yes": True, "pdf_reply": "", "first_cities": [], "skip_names": [],
+                  "pdf_on_first": True, "pdf_on_follow_ups": False, "pdf_on_yes": True, "pdf_reply": "", "first_cities": [], "skip_names": [],
                   # skip_inboxes: helpdesk inboxes never e-mailed; skip_name_words: names that are no fit (suppliers ...)
                   "skip_inboxes": [], "skip_name_words": []},
         # max_waiting_days: unsent messages of that many days stay waiting, each day's batch on top (1: one day's)

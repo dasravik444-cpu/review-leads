@@ -56,7 +56,7 @@ MARKETS = {
     # them the same as here); the runs at 07:05 ... 19:05, the last one stopping at 20:00.
     "in": Market(code="in", name="India", tz=ZoneInfo("Asia/Kolkata"), place="India", days=(0, 1, 2, 3, 4, 5, 6),
                  hours=(7.0, 21.0), email_slots=tuple(f"{h:02d}:05" for h in range(7, 20)),
-                 outreach_db="outreach-in.sqlite", pdf_suffix="-in", own_pdfs=("Aurenflow-AR-India*.pdf", "aurenflow-ads-india*.pdf", "aurenflow.india*.pdf", "Aurenflow-India-overview*.pdf"),
+                 outreach_db="outreach-in.sqlite", pdf_suffix="-in", own_pdfs=("Aurenflow-Business-Ads-v*.pdf", "Aurenflow-AR-India*.pdf", "aurenflow-ads-india*.pdf", "aurenflow.india*.pdf", "Aurenflow-India-overview*.pdf"),
                  india_time="7 AM - 9 PM, every day", email_hours=(7.0, 20.0), email_days=(0, 1, 2, 3, 4, 5),
                  email_india_time="7 AM - 8 PM, mostly 9 AM - 5 PM, Monday to Saturday"),
     "us": Market(code="us", name="the US", tz=ZoneInfo("America/Chicago"), place="Chicago", days=(0, 1, 2, 3, 4),

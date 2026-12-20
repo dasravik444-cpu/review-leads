@@ -41,7 +41,7 @@ PRIORITY_RANK = {"high": 0, "medium": 1, "low": 2}
 AUTO_REPLY_SECONDS = 120        # a "reply" within 2 minutes of our e-mail is a machine's (the relaunch, 11 Dec 2026)
 PDF_REPLY = """{greeting}
 
-Thank you! As you asked, here is the 2-page overview (PDF, attached). The most relevant answer for {business}, what we would do first and what it would change for you, is easiest to give on a quick 5-minute call. You can call or WhatsApp me on {sender_phone} whenever suits you, or if you are free, we can do a short Google Meet instead: just reply with a time.
+Thank you! As you asked, here is the 3-page overview (PDF, attached). The most relevant answer for {business}, what we would do first and what it would change for you, is easiest to give on a quick 5-minute call. You can call or WhatsApp me on {sender_phone} whenever suits you, or if you are free, we can do a short Google Meet instead: just reply with a time.
 
 {sender_first}
 {footer}"""
@@ -870,8 +870,10 @@ class Outreach:
             if atts:
                 ctx["attachment_note"] = tx.get("attachment_note_two" if len(atts) > 1 else "attachment_note", "")
             subject = self.rules.subject_prefix + T.render(T.pick(e.get("subjects") or tx["subjects"], lead.key), ctx)
-            # Without the PDF (2 December 2026): the words that say what we do, when the campaign has them.
-            first = e.get("first_text_only") if not atts and e.get("first_text_only") else None
+            # The short words (first_text_only, 11 Dec 2026): without the PDF, and since 20 Dec 2026 with it too
+            # (they end on the attached overview then; the owner kept the wording); "first" when there are none.
+            first = e.get("first_text_only") or None
+            ctx["overview_line"] = T.OVERVIEW_ATTACHED if atts else T.OVERVIEW_ASK
             body = T.render(first or e.get("first") or tx["first"], ctx)
             msg = build_message(sender_name=s.get("name", ""), sender_addr=addr, to=item["email"], subject=subject, body=body,
                                 attachments=atts or None)
@@ -880,11 +882,14 @@ class Outreach:
             return msg
         t = item["thread"]
         follow_ups = e.get("follow_ups") or tx["follow_ups"]
-        body = T.render(follow_ups[min(item["step"] - 2, len(follow_ups) - 1)], ctx)
         subject = t["subject"] if (t["subject"] or "").lower().startswith("re:") else f"Re: {t['subject']}"
         ids = self.store.msgids(t)
+        # The same PDF on the follow-ups (owner, 20 Dec 2026: every outreach e-mail carries it).
+        atts = self.attachments if e.get("pdf_on_follow_ups") and e.get("pdf_on_first", True) else []
+        ctx["overview_line"] = T.OVERVIEW_ATTACHED if atts else T.OVERVIEW_ASK
+        body = T.render(follow_ups[min(item["step"] - 2, len(follow_ups) - 1)], ctx)
         return build_message(sender_name=s.get("name", ""), sender_addr=addr, to=item["email"], subject=subject, body=body,
-                             in_reply_to=ids[-1] if ids else "", references=ids)
+                             in_reply_to=ids[-1] if ids else "", references=ids, attachments=atts or None)
 
     def _send_batch(self, batch: list[dict]) -> None:
         e = self.o["email"]

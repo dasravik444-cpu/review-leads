@@ -474,7 +474,7 @@ def offer_name(lead, oc: dict | None = None) -> str:
     return offer_for(lead, oc) or "ads"
 
 
-PLACEHOLDERS = {"greeting", "business", "first_name", "first_name_or_team", "audience", "place", "hook", "usp", "intro",
+PLACEHOLDERS = {"overview_line", "greeting", "business", "first_name", "first_name_or_team", "audience", "place", "hook", "usp", "intro",
                 "seen_intro", "offer_line",
                 "offer", "demo_link", "sender_name", "sender_first", "sender_business", "sender_phone", "sender_city",
                 "sender_address", "sender_website", "footer", "source_line", "person", "attachment_note",
@@ -507,6 +507,11 @@ def unknown_placeholders(template: str) -> set[str]:
 class _Keep(dict):
     def __missing__(self, key):          # leave unknown {placeholders} visible instead of crashing
         return "{" + key + "}"
+
+
+# {overview_line} (owner, 20 Dec 2026): the e-mail's last line, true to whether the 3-page overview is attached.
+OVERVIEW_ATTACHED = 'The 3-page overview is attached. Would a 5-minute call be worth it? A one-word "yes" is enough.'
+OVERVIEW_ASK = "Shall I send the 3-page overview?"
 
 
 def render(template: str, ctx: dict) -> str:
@@ -574,6 +579,7 @@ def context(lead, oc: dict, lang: str = "") -> dict:
     ctx["pain"] = render(pick(g["pain"], seed + ":pain"), ctx)
     ctx["what"] = render(g["what"], ctx)
     ctx["ads"] = GROWTH_ADS
+    ctx["overview_line"] = OVERVIEW_ASK          # the engine says "attached" when the PDF goes with the e-mail
     ctx["math"] = render(g["math"], ctx)
     ctx["cta"] = render(pick(GROWTH_CTA, seed + ":cta"), ctx)
     ctx["cta2"] = render(pick(GROWTH_CTA2, seed + ":cta2"), ctx)
