@@ -686,7 +686,11 @@ class Outreach:
             self.notes.append("test: needs the live mode and the Gmail login")
             self.code = max(self.code, 2)
             return
-        item = next((x for x in self._pick(5) if x["kind"] == "new"), None)
+        # The due follow-ups come first in _pick: look past all of them for the first new business (20 Dec 2026:
+        # with 87 follow-ups waiting over a weekend, the first five held no new business and no test went out).
+        due = self.store.scalar("SELECT COUNT(*) FROM threads WHERE stage='active' AND next_due IS NOT NULL "
+                                "AND next_due <= ?", (self.now(),), 0)
+        item = next((x for x in self._pick(due + 5) if x["kind"] == "new"), None)
         if item is None:
             self.notes.append("test: no business left to take the e-mail's words from")
             self.code = max(self.code, 2)
