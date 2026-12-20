@@ -1249,10 +1249,12 @@ class Outreach:
 
     def _write_sheet(self, sheet: OutreachSheet) -> None:
         tz = self.cfg.tz
-        sheet.rewrite("outreach", self._outreach_rows())
-        sheet.rewrite("preview", self.preview)
+        # What this run adds to the Sheet is kept in the memory until it is written: when the Sheet cannot be reached
+        # at the end of a run (a DNS failure, Google busy), the next run writes it first (night hardening, 20 Dec 2026;
+        # before, those replies, WhatsApp rows and Status cells were lost).
+        pending = self.store.get("sheet_pending") or {}
+        rows = []
         if self.new_replies:
-            rows = []
             for r in self.new_replies:
                 lead = r["lead"]
                 phone_e164 = (lead.whatsapp + lead.mobiles() + [p for p, _ in lead.phones])[0] if lead and (lead.whatsapp or lead.phones) else ""
@@ -1264,16 +1266,26 @@ class Outreach:
                              display_phone(phone_e164) if phone_e164 else "", REPLY_LABEL.get(r["kind"], r["kind"]),
                              snippet(r["text"], 1000), NEXT_STEP.get(r["kind"], ""), chat,
                              ads_library_link(r["business"] or "", self.cfg["campaign"].get("country", "IN")), r["lead_key"]])
-            sheet.append("replies", rows)
-        if self.wa_rows:
-            sheet.append("whatsapp", self.wa_rows)
-        if self.letter_rows:
-            sheet.append("letters", self.letter_rows)
+        statuses = {k: v for k, v in (pending.get("statuses") or {}).items()
+                    if k in self.by_key and self.by_key[k].system_managed}     # not over a Status the owner set since
+        todo = {"replies": list(pending.get("replies") or []) + rows,
+                "whatsapp": list(pending.get("whatsapp") or []) + list(self.wa_rows),
+                "letters": list(pending.get("letters") or []) + list(self.letter_rows),
+                "statuses": {**statuses, **self.status_updates}}
+        self.store.set("sheet_pending", todo)
+        sheet.rewrite("outreach", self._outreach_rows())
+        sheet.rewrite("preview", self.preview)
+        for name in ("replies", "whatsapp", "letters"):
+            if todo[name]:
+                sheet.append(name, todo[name])
+                todo[name] = []
+                self.store.set("sheet_pending", todo)
         new_dnc = self.store.q("SELECT * FROM suppression WHERE in_sheet=0 ORDER BY added_at")
         if new_dnc:
             sheet.append("dnc", [[r["value"], r["reason"] or "", fmt_local(tz, r["added_at"]), r["source"] or ""] for r in new_dnc])
             self.store.conn.execute("UPDATE suppression SET in_sheet=1 WHERE in_sheet=0")
-        sheet.set_lead_statuses(self.status_updates)
+        sheet.set_lead_statuses(todo["statuses"])
+        self.store.set("sheet_pending", {})
 
     def _ai_help(self, r) -> str:
         """The laptop's AI (localai.py, off on the tablet): how a person's reply reads and a reply the owner could

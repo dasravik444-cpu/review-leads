@@ -1523,3 +1523,39 @@ def test_inbox_gives_up_after_three_tries_and_never_retries_a_refused_login():
     with pytest.raises(imaplib.IMAP4.error):
         inbox.scan(known_emails=set(), known_msgids={}, last_uid=1, uidvalidity="7")
     assert imap.logins == 1
+
+
+def test_what_a_run_could_not_write_to_an_unreachable_sheet_is_written_by_the_next_run(tmp_path, monkeypatch):
+    import leadgen.sheets as sheets_mod
+    from helpers import _Resp
+
+    monkeypatch.setattr(sheets_mod.time, "sleep", lambda s: None)
+    sess, client = sheet_with(LEADS[:1])
+    real = sess.request
+    down = []
+
+    def request(method, url, **kw):                  # Google answers reads, but every write fails (503) while down
+        if down and method in ("POST", "PUT"):
+            return _Resp(503, {"error": {"message": "The service is currently unavailable."}})
+        return real(method, url, **kw)
+    sess.request = request
+    smtp, imap, clock = SmtpWorld(), ImapWorld(), Clock(ts(2026, 10, 14, 18))
+    store = OutreachStore(str(tmp_path / "o.sqlite"))
+    runner(cfg_with(), store, client, clock, smtp, imap).run()
+    first = smtp.sent[0]
+    imap.add(mail("Asha <hello@leafcafe.in>", "me@gmail.com", "Re: " + first["Subject"], "Yes please send it.",
+                  in_reply_to=first["Message-ID"]))
+    down.append(1)
+    clock.t = ts(2026, 10, 15, 11)
+    code, s = runner(cfg_with(), store, client, clock, smtp, imap).run()
+    assert code == 2 and s["positive"] == 1 and any("while saving" in n for n in s["notes"])
+    assert status_of(sess, "key1") == "Emailed" and not tab(sess, "Replies")
+    assert store.get("sheet_pending")["replies"]
+    down.clear()
+    clock.t = ts(2026, 10, 15, 12)
+    code, s = runner(cfg_with(), store, client, clock, smtp, imap).run()
+    assert code == 0 and status_of(sess, "key1") == "Interested - call now"
+    assert len(tab(sess, "Replies")) == 1 and len(tab(sess, "WhatsApp Queue")) == 1
+    assert store.get("sheet_pending") == {}
+    runner(cfg_with(), store, client, clock, smtp, imap).run()             # written once, not again
+    assert len(tab(sess, "Replies")) == 1 and len(tab(sess, "WhatsApp Queue")) == 1
