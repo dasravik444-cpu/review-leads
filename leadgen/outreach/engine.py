@@ -446,7 +446,7 @@ class Outreach:
         except Exception as exc:  # noqa: BLE001 - a failed PDF must never stop the run; tried again next run
             self.notes.append(f"could not send the overview to {t['email']}: {type(exc).__name__}: {exc}"[:200])
             return
-        if res.ok:
+        if res.maybe_sent:              # "unknown" too: it may have gone, so it is not sent a second time
             self.store.set(key, self.now())
             with self.store.tx():
                 self.store.conn.execute("INSERT INTO sends(email,lead_key,step,msgid,sent_at,day,status) VALUES(?,?,?,?,?,?,?)",
@@ -937,6 +937,9 @@ class Outreach:
                 if res.ok:
                     temp_failures = 0
                     continue
+                if res.status == "unknown":     # recorded as sent (_record): never sent twice
+                    self.notes.append(f"{item['email']}: {res.detail[:160]}")
+                    continue
                 if res.status == "invalid":
                     bounces_today += 1
                     if bounces_today >= e["max_bounces_per_day"]:
@@ -972,7 +975,9 @@ class Outreach:
         now, today = self.now(), self._today()
         lead, addr = item["lead"], item["email"]
         msgid = msg["Message-ID"]
-        status = {"sent": "sent", "invalid": "invalid"}.get(res.status, "failed")
+        # "unknown": the connection dropped after Gmail was given the e-mail; it may have gone, so it counts as sent
+        # (the thread moves on and it is never sent a second time).
+        status = {"sent": "sent", "unknown": "sent", "invalid": "invalid"}.get(res.status, "failed")
         if res.status == "blocked":     # Gmail refused to send it (5.7.x): counted in the report, tried again later
             with self.store.tx():
                 self.store.conn.execute("INSERT INTO sends(email,lead_key,step,msgid,sent_at,day,status,error) VALUES(?,?,?,?,?,?,?,?)",
@@ -983,7 +988,7 @@ class Outreach:
         fu = self.o["email"]["follow_up_days"]
         with self.store.tx():
             self.store.conn.execute("INSERT INTO sends(email,lead_key,step,msgid,sent_at,day,status,error) VALUES(?,?,?,?,?,?,?,?)",
-                                    (addr, lead.key, item["step"], msgid, now, today, status, res.detail[:300] if status != "sent" else None))
+                                    (addr, lead.key, item["step"], msgid, now, today, status, res.detail[:300] if not res.ok else None))
             if status == "invalid":
                 self.store.suppress(addr, "email", f"rejected by the mail server ({res.code})", "bounce")
                 if item["thread"] is None:

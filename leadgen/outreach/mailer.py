@@ -20,13 +20,19 @@ SMTP_HOST, SMTP_PORT = "smtp.gmail.com", 587
 
 @dataclass
 class SendResult:
-    status: str          # sent | invalid | limit | blocked | temp | auth | network
+    status: str          # sent | unknown | invalid | limit | blocked | temp | auth | network
     code: int = 0
     detail: str = ""
 
     @property
     def ok(self) -> bool:
         return self.status == "sent"
+
+    @property
+    def maybe_sent(self) -> bool:
+        """Sent, or the connection dropped after Gmail was given the e-mail itself ("unknown"): it may have gone, so it
+        is treated as sent and never sent again (a business must not get the same e-mail twice)."""
+        return self.status in ("sent", "unknown")
 
 
 def build_message(*, sender_name: str, sender_addr: str, to: str, subject: str, body: str,
@@ -76,9 +82,18 @@ class GmailSender:
         self.factory = smtp_factory
         self.timeout = timeout
         self.smtp = None
+        self._data_started = False
 
     def _connect(self) -> None:
         s = self.factory(SMTP_HOST, SMTP_PORT, timeout=self.timeout)
+        real_data = getattr(s, "data", None)
+        if real_data is not None:
+            # Notes the moment the e-mail itself goes to Gmail (smtplib's DATA step): a drop after it may mean Gmail
+            # has already taken it, so the e-mail must not be sent again.
+            def data(m, _real=real_data):
+                self._data_started = True
+                return _real(m)
+            s.data = data
         s.ehlo()
         s.starttls(context=ssl.create_default_context())
         s.ehlo()
@@ -109,6 +124,7 @@ class GmailSender:
 
     def send(self, msg: EmailMessage) -> SendResult:
         for attempt in (1, 2):
+            self._data_started = False
             try:
                 if self.smtp is None:
                     self._connect()
@@ -127,6 +143,12 @@ class GmailSender:
                 return SendResult(classify_smtp_error(exc.smtp_code, _txt(exc.smtp_error)), exc.smtp_code, _txt(exc.smtp_error))
             except (smtplib.SMTPServerDisconnected, smtplib.SMTPConnectError, OSError, socket.timeout) as exc:
                 self.close()
+                if self._data_started:
+                    # Gmail may already have the e-mail: never sent again (a resend could reach the business twice).
+                    return SendResult("unknown", 0, f"{type(exc).__name__}: {exc} - the connection dropped while Gmail "
+                                                    "was taking the e-mail; it may have gone, so it is not sent again")
+                # Before the e-mail itself went (a stale connection, a short drop): nothing was sent, a new
+                # connection tries once more.
                 if attempt == 2:
                     return SendResult("network", 0, f"{type(exc).__name__}: {exc}")
             except smtplib.SMTPResponseException as exc:

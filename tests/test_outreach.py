@@ -1383,3 +1383,88 @@ def test_with_the_brochure_the_follow_ups_carry_it_too_and_say_so(tmp_path):
                                                                                       b"%PDF-1.4 v5")]
         text = body_text(m)
         assert "Shall I send" not in text and "I'll send the" not in text and "attached" in text, text
+
+
+# -- network drops while sending (night hardening, 20 Dec 2026) ------------------------------------
+class PhasedSmtpWorld(SmtpWorld):
+    """Like smtplib: send_message goes through MAIL, RCPT and then DATA (the e-mail itself); `drop` names the step
+    whose next call loses the connection."""
+    def __init__(self, drop=None):
+        super().__init__()
+        self.drop = list(drop or [])
+        self.data_calls = 0
+        self.connections = 0
+
+    def factory(self, host, port, timeout=None):
+        world = self
+        world.connections += 1
+        conn = super().factory(host, port, timeout)
+
+        def step(name):
+            if world.drop and world.drop[0] == name:
+                world.drop.pop(0)
+                raise smtplib.SMTPServerDisconnected("Connection unexpectedly closed")
+
+        def data(msg):
+            world.data_calls += 1
+            step("data")
+            world.sent.append(msg)
+
+        def send_message(msg):
+            step("mail")
+            conn.data(msg)            # smtplib calls self.data(...): the instance attribute
+            return {}
+        conn.data = data
+        conn.send_message = send_message
+        return conn
+
+
+def _msg(to="a@b.in"):
+    return build_message(sender_name="x", sender_addr="me@gmail.com", to=to, subject="s", body="b")
+
+
+def test_a_drop_after_gmail_was_given_the_email_is_never_sent_again():
+    world = PhasedSmtpWorld(drop=["data"])
+    sender = GmailSender("me@gmail.com", "pw", smtp_factory=world.factory)
+    res = sender.send(_msg())
+    assert res.status == "unknown" and res.maybe_sent and not res.ok
+    assert world.data_calls == 1 and world.connections == 1          # no second try, no new connection for it
+    assert sender.send(_msg("c@d.in")).ok and world.connections == 2  # the next e-mail: a fresh connection
+
+
+def test_a_stale_connection_before_the_email_went_reconnects_and_sends_once():
+    world = PhasedSmtpWorld(drop=["mail"])
+    sender = GmailSender("me@gmail.com", "pw", smtp_factory=world.factory)
+    res = sender.send(_msg())
+    assert res.ok and world.data_calls == 1 and world.connections == 2 and len(world.sent) == 1
+
+
+def test_gmail_refusing_the_email_after_data_is_classified_not_retried():
+    class Refuse(PhasedSmtpWorld):
+        def factory(self, host, port, timeout=None):
+            conn = super().factory(host, port, timeout)
+
+            def data(msg):
+                self.data_calls += 1
+                raise smtplib.SMTPDataError(550, b"5.7.1 Our system has detected that this message is likely spam")
+            conn.data = data
+            return conn
+    world = Refuse()
+    sender = GmailSender("me@gmail.com", "pw", smtp_factory=world.factory)
+    res = sender.send(_msg())
+    assert res.status == "blocked" and world.data_calls == 1
+
+
+def test_engine_records_an_unsure_send_as_sent_and_never_emails_that_business_twice(tmp_path):
+    sess, client = sheet_with(LEADS)
+    store = OutreachStore(str(tmp_path / "o.sqlite"))
+    smtp, clock = PhasedSmtpWorld(drop=["data"]), Clock(ts(2026, 10, 14, 11))
+    code, s = runner(cfg_with(), store, client, clock, smtp, max_emails=2).run()
+    first = smtp.sent and smtp.sent[0]["To"]
+    assert smtp.data_calls == 2 and len(smtp.sent) == 1 and clock.slept.count(60) == 0
+    unsure = store.q("SELECT email, status, error FROM sends WHERE error IS NOT NULL")
+    assert len(unsure) == 1 and unsure[0]["status"] == "sent" and "not sent again" in unsure[0]["error"]
+    assert store.thread(unsure[0]["email"])["step"] == 1 and unsure[0]["email"] != first
+    clock.t += 3600
+    runner(cfg_with(), store, client, clock, smtp, max_emails=2).run()
+    assert all(m["To"] != unsure[0]["email"] for m in smtp.sent)

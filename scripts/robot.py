@@ -478,7 +478,7 @@ def send_alert(settings: dict, subject: str, body: str, sender_factory=None) -> 
         msg.set_content(body + f"\n\n-- AR, the Aurenflow India robot on your {DEVICE} (ar help: its commands)\n")
         try:
             sender = (sender_factory or GmailSender)(addr, pw)
-            ok = sender.send(msg).ok
+            ok = sender.send(msg).maybe_sent      # a drop after Gmail took it: not sent again from another account
             sender.close()
         except Exception:  # noqa: BLE001 - an alert must never stop the robot
             ok = False
