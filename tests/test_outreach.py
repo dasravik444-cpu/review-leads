@@ -1,6 +1,7 @@
 """Outreach: e-mail sequences + WhatsApp queue against a fake Gmail (SMTP/IMAP) and a fake Google Sheet."""
 from __future__ import annotations
 
+import imaplib
 import re
 import smtplib
 from datetime import datetime
@@ -8,6 +9,7 @@ from email.message import EmailMessage
 from email.utils import make_msgid
 from zoneinfo import ZoneInfo
 
+import pytest
 from conftest import make_config
 from helpers import FakeSheetsSession
 
@@ -1468,3 +1470,56 @@ def test_engine_records_an_unsure_send_as_sent_and_never_emails_that_business_tw
     clock.t += 3600
     runner(cfg_with(), store, client, clock, smtp, max_emails=2).run()
     assert all(m["To"] != unsure[0]["email"] for m in smtp.sent)
+
+
+class FlakyImapWorld(ImapWorld):
+    """The connection to Gmail's inbox breaks `drops` times (at login) before it works."""
+    def __init__(self, drops, exc=None):
+        super().__init__()
+        self.drops, self.exc, self.logins = drops, exc, 0
+
+    def factory(self):
+        conn = super().factory()
+        world = self
+
+        def login(u, p):
+            world.logins += 1
+            if world.drops:
+                world.drops -= 1
+                raise world.exc or imaplib.IMAP4.abort("socket error: EOF")
+            return "OK", [b"ok"]
+        conn.login = login
+        return conn
+
+
+def test_a_short_inbox_drop_is_read_again_so_an_opt_out_is_seen_before_the_follow_up(tmp_path):
+    sess, client = sheet_with(LEADS[:1])
+    smtp, imap, clock = SmtpWorld(), FlakyImapWorld(0), Clock(ts(2026, 10, 14, 18))
+    store = OutreachStore(str(tmp_path / "o.sqlite"))
+
+    def run():
+        inbox = GmailInbox("me@gmail.com", "pw", imap_factory=imap.factory, sleep=clock.sleep)
+        sender = GmailSender("me@gmail.com", "pw", smtp_factory=smtp.factory)
+        return Outreach(cfg_with(), store, client=client, sender=sender, inbox=inbox, live=True, now_fn=clock,
+                        sleep_fn=clock.sleep).run()
+    run()
+    imap.add(mail("hello@leafcafe.in", "me@gmail.com", "Re: x", "Not interested, please remove us."))
+    imap.drops = 2                                     # DNS gone for a moment: the first two tries fail
+    clock.t = ts(2026, 10, 17, 18)
+    code, s = run()
+    assert code == 0 and imap.logins == 4 and clock.slept[:2] == [5, 20]
+    assert status_of(sess, "key1") == "Not interested (opted out)" and len(smtp.to("hello@leafcafe.in")) == 1
+
+
+def test_inbox_gives_up_after_three_tries_and_never_retries_a_refused_login():
+    slept = []
+    imap = FlakyImapWorld(5, OSError(-3, "Temporary failure in name resolution"))
+    inbox = GmailInbox("me@gmail.com", "pw", imap_factory=imap.factory, sleep=slept.append)
+    with pytest.raises(OSError):
+        inbox.scan(known_emails=set(), known_msgids={}, last_uid=1, uidvalidity="7")
+    assert imap.logins == 3 and slept == [5, 20]
+    imap = FlakyImapWorld(5, imaplib.IMAP4.error("[AUTHENTICATIONFAILED] Invalid credentials"))
+    inbox = GmailInbox("me@gmail.com", "pw", imap_factory=imap.factory, sleep=slept.append)
+    with pytest.raises(imaplib.IMAP4.error):
+        inbox.scan(known_emails=set(), known_msgids={}, last_uid=1, uidvalidity="7")
+    assert imap.logins == 1

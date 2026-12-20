@@ -8,6 +8,7 @@ from __future__ import annotations
 import email
 import imaplib
 import re
+import time
 from dataclasses import dataclass
 from email import policy
 from email.utils import parseaddr, parsedate_to_datetime
@@ -20,6 +21,11 @@ log = get_logger("outreach.inbox")
 IMAP_HOST = "imap.gmail.com"
 HEADER_FIELDS = "FROM SUBJECT IN-REPLY-TO REFERENCES X-FAILED-RECIPIENTS AUTO-SUBMITTED X-AUTOREPLY PRECEDENCE"
 MAX_BODY_BYTES = 3_000_000
+IMAP_TIMEOUT = 60                 # seconds a silent connection may hang before it counts as dropped
+# A short drop (DNS, a reset or timed-out connection, Gmail closing the session): the read-only look at the inbox is
+# done again after these waits. A refused login (imaplib.IMAP4.error) is not tried again.
+RETRY_WAITS = (5, 20)
+TRANSIENT = (imaplib.IMAP4.abort, OSError)
 
 
 @dataclass
@@ -58,12 +64,31 @@ def _body_text(msg) -> str:
 
 
 class GmailInbox:
-    def __init__(self, address: str, app_password: str, *, imap_factory=None):
+    def __init__(self, address: str, app_password: str, *, imap_factory=None, sleep=time.sleep):
         self.address = address.lower()
         self.password = app_password.replace(" ", "")
-        self.factory = imap_factory or (lambda: imaplib.IMAP4_SSL(IMAP_HOST, 993))
+        self.factory = imap_factory or (lambda: imaplib.IMAP4_SSL(IMAP_HOST, 993, timeout=IMAP_TIMEOUT))
+        self.sleep = sleep
 
-    def scan(self, *, known_emails: set[str], known_msgids: dict[str, str], last_uid: int | None, uidvalidity: str | None,
+    def _retrying(self, fn, *args, **kw):
+        """fn again after a short network drop (it only reads, so a second look changes nothing)."""
+        for wait in (*RETRY_WAITS, None):
+            try:
+                return fn(*args, **kw)
+            except TRANSIENT as exc:
+                if wait is None:
+                    raise
+                log.warning("Gmail inbox: %s: %s - again in %ss", type(exc).__name__, exc, wait)
+                self.sleep(wait)
+
+    def scan(self, **kw) -> tuple[list[InboxEvent], int, str]:
+        """New events since last_uid (see _scan), tried again after a short network drop."""
+        return self._retrying(self._scan, **kw)
+
+    def answered(self, replies: list[tuple[str, int, float]]) -> dict[str, dict]:
+        return self._retrying(self._answered, replies)
+
+    def _scan(self, *, known_emails: set[str], known_msgids: dict[str, str], last_uid: int | None, uidvalidity: str | None,
              max_messages: int = 400) -> tuple[list[InboxEvent], int, str]:
         """New events since last_uid. known_msgids: our Message-ID -> the recipient it was sent to.
         Returns (events, new last_uid, uidvalidity)."""
@@ -107,7 +132,7 @@ class GmailInbox:
             except Exception:
                 pass
 
-    def answered(self, replies: list[tuple[str, int, float]]) -> dict[str, dict]:
+    def _answered(self, replies: list[tuple[str, int, float]]) -> dict[str, dict]:
         """For each reply (their address, its UID in the inbox, when it came): {"seen": you opened it in Gmail,
         "answered": your Sent folder has an e-mail to that address dated after it}. Read-only: nothing is marked
         or moved (the robot itself only ever peeks, so "seen" is yours alone)."""
