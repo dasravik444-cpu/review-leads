@@ -115,3 +115,31 @@ def test_a_new_lead_whose_id_another_business_has_gets_the_next_free_number():
     ids = {r[KEY_COL]: r[0] for r in sess.tabs["Leads"]["rows"][1:]}
     assert ids == {"g:1": "AUS-00001", "g:2": "AUS-00002", "t:1": "AUS-00003", "t:3": "AUS-00004"}
     assert (added, updated) == (2, 1) and adopted == {"t:1": "AUS-00003", "t:3": "AUS-00004"}
+
+
+def test_a_short_dns_failure_is_waited_out_and_a_real_error_is_not_retried(monkeypatch):
+    import leadgen.sheets as sheets_mod
+    from helpers import _Resp
+
+    slept = []
+    monkeypatch.setattr(sheets_mod.time, "sleep", slept.append)
+    sess = FakeSheetsSession()
+    real, fails = sess.request, [OSError(-3, "Temporary failure in name resolution")] * 2
+
+    def request(method, url, **kw):
+        if fails:
+            raise fails.pop()
+        return real(method, url, **kw)
+    sess.request = request
+    client = SheetsClient("sheet123", session=sess)
+    assert "Sheet1" in client.tabs() and slept == [5, 15]
+    slept.clear()
+    fails[:] = [OSError(-3, "Temporary failure in name resolution")] * 9
+    with pytest.raises(SheetsError, match="unreachable"):
+        client.tabs()
+    assert slept == [5, 15, 40]
+    slept.clear()
+    sess.request = lambda method, url, **kw: _Resp(403, {"error": {"message": "The caller does not have permission"}})
+    with pytest.raises(SheetsError, match="403"):
+        client.tabs()
+    assert slept == []

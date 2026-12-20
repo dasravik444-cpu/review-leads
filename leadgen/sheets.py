@@ -50,6 +50,9 @@ REPORT_COLUMNS = ["Campaign", "Date", "Run started", "Minutes", "Plan day", "Sch
                   "Warnings"]
 
 
+RETRY_WAITS = (5, 15, 40)          # seconds between the 4 tries of a Sheets API call
+
+
 class SheetsError(RuntimeError):
     pass
 
@@ -111,20 +114,20 @@ class SheetsClient:
         self.calls = 0
 
     def _req(self, method: str, url: str, **kw):
-        delay = 5
-        for attempt in range(4):
+        # Network trouble or Google busy (429/5xx): again after 5, 15 and 40 seconds, so a DNS failure of up to about
+        # a minute ("Temporary failure in name resolution", seen on the laptop) does not cost the whole run.
+        for delay in RETRY_WAITS + (None,):
             self.calls += 1
             try:
                 r = self.s.request(method, url, timeout=60, **kw)
             except Exception as exc:  # network trouble
-                if attempt == 3:
+                if delay is None:
                     raise SheetsError(f"Sheets API unreachable: {exc}") from exc
+                log.warning("Sheets API unreachable (%s) - again in %ss", exc, delay)
                 time.sleep(delay)
-                delay *= 2
                 continue
-            if r.status_code in (429, 500, 502, 503, 504) and attempt < 3:
+            if r.status_code in (429, 500, 502, 503, 504) and delay is not None:
                 time.sleep(delay)
-                delay *= 2
                 continue
             if r.status_code >= 400:
                 raise SheetsError(f"Sheets API HTTP {r.status_code}: {_error_text(r)}{self._hint(r)}")
