@@ -825,16 +825,16 @@ def test_an_account_that_had_stopped_before_its_address_was_remembered_starts_th
     assert keep.get("sender_address") == stopped.get("sender_address") == "me@gmail.com"
 
 
-def test_a_new_account_in_india_starts_with_30_a_day_and_reaches_100_after_6_days():
+def test_a_new_account_in_india_starts_with_30_a_day_and_reaches_50_after_4_days():
     from leadgen.config import load_config
     from leadgen.outreach import plan as sending_plan
 
     e = load_config("config/in/outreach.toml")["outreach"]["email"]
     per_day = [round(sending_plan.allowed(e["new_account_plan"], e["plan_then"], 24 * (d + 1))
                      - sending_plan.allowed(e["new_account_plan"], e["plan_then"], 24 * d)) for d in range(20)]
-    assert per_day[:6] == [30, 30, 50, 50, 75, 75] and set(per_day[6:]) == {100}   # 2 December 2026: 100 a day at most
+    assert per_day[:6] == [30, 30, 40, 40, 50, 50] and set(per_day[6:]) == {50}    # 21 December 2026: 50 a day at most
     assert per_day == sorted(per_day)                                    # never more one day than the next
-    assert sending_plan.allowed(e["plan"], e["plan_then"], 24) == 100    # the usual plan: 100 on day 1 already
+    assert sending_plan.allowed(e["plan"], e["plan_then"], 24) == 50     # the usual plan: 50 a day
 
 
 def test_several_gmail_accounts_each_email_their_own_share_and_keep_their_own_tab(tmp_path):
@@ -1018,11 +1018,13 @@ def india_day(tmp_path, bounce_every: int):
     return store.scalar("SELECT COUNT(*) FROM sends WHERE status IN ('sent','invalid')", (), 0), store
 
 
-def test_india_settings_send_100_a_day_per_account_at_9_percent_bounces_but_stop_a_bad_batch(tmp_path):
+def test_india_settings_send_50_a_day_per_account_at_9_percent_bounces_but_stop_a_bad_batch(tmp_path):
     sent, store = india_day(tmp_path, 11)                       # ~9% bounce, as on 15 October 2026
-    assert sent == 100 and not float(store.get("paused_until", 0) or 0)
-    sent, store = india_day(tmp_path, 3)                        # a third of the addresses dead: the brake stops it
-    assert sent <= 160 and float(store.get("paused_until", 0) or 0) > 0     # twice paused 12 hours: not 400
+    assert sent == 50 and not float(store.get("paused_until", 0) or 0)
+    sent, store = india_day(tmp_path, 3)                        # a third of the addresses dead
+    # at 50 a day (21 Dec 2026) the daily limit itself holds a bad batch to 50; the bounce brake (60 e-mails at least)
+    # stops it on the second day
+    assert sent == 50
 
 
 def test_a_bounce_pause_the_brake_would_not_make_now_is_lifted_and_a_real_one_stays(tmp_path):
@@ -1216,8 +1218,8 @@ def india_store(tmp_path, name="o.sqlite"):
     return store
 
 
-def test_the_first_e_mail_is_short_local_one_offer_and_carries_the_brochure(tmp_path):
-    """The relaunch's short words (11 Dec 2026); since 20 Dec 2026 (the owner) with the 3-page brochure attached."""
+def test_the_first_e_mail_is_short_local_one_offer_and_has_no_pdf(tmp_path):
+    """The relaunch's short words (11 Dec 2026); since 21 Dec 2026 (the owner) again WITHOUT the brochure."""
     from leadgen.outreach.mailer import body_text
 
     leads = [lead(1, "Cult Gym", email="hi@cultgym.in", category="Gym / Fitness studio", priority="High"),
@@ -1233,10 +1235,10 @@ def test_the_first_e_mail_is_short_local_one_offer_and_carries_the_brochure(tmp_
     assert len(smtp.sent) == 3
     for m in smtp.sent:
         text = body_text(m)
-        assert [a.get_filename() for a in m.iter_attachments()] == ["Aurenflow-overview.pdf"]      # the brochure
+        assert list(m.iter_attachments()) == []                                  # no PDF on the first e-mail
         assert len(text.split()) < 100, len(text.split())                       # still short, footer included
-        assert "The 3-page overview is attached." in text and "Salt Lake" in text
-        assert "{" not in text and "₹" not in text and "Shall I send" not in text
+        assert "Shall I send the 3-page overview?" in text and "Salt Lake" in text
+        assert "{" not in text and "₹" not in text and "attached" not in text
     by = {m["To"]: m for m in smtp.sent}
     assert "new members" in body_text(by["hi@cultgym.in"]) and "new guests" in body_text(by["hi@leafcafe.in"])
     assert by["hi@cultgym.in"]["Subject"] in ("new members for Cult Gym", "a quick question about Cult Gym",
@@ -1367,8 +1369,8 @@ def test_the_laptops_ai_adds_a_suggested_answer_to_the_owners_alert(tmp_path, mo
     assert asked[0]["their_text"].startswith("Yes please") and "price" in asked[0]["rules"]
 
 
-def test_with_the_brochure_the_follow_ups_carry_it_too_and_say_so(tmp_path):
-    """The owner (20 Dec 2026): every outreach e-mail carries the brochure, the follow-ups too."""
+def test_the_follow_ups_carry_the_brochure_the_first_e_mail_does_not(tmp_path):
+    """The owner (21 Dec 2026): no PDF on the first e-mail; the v5 brochure on the follow-ups, which say so."""
     from leadgen.outreach.mailer import body_text
 
     sess, client = sheet_with([lead(1, "Leaf Cafe", email="hi@leafcafe.in", category="Cafe", priority="High")])
@@ -1380,11 +1382,35 @@ def test_with_the_brochure_the_follow_ups_carry_it_too_and_say_so(tmp_path):
         clock.t = t
         run()
     assert len(smtp.sent) == 3
-    for m in smtp.sent:
+    assert list(smtp.sent[0].iter_attachments()) == []
+    for m in smtp.sent[1:]:
         assert [(a.get_filename(), a.get_content()) for a in m.iter_attachments()] == [("Aurenflow-overview.pdf",
                                                                                       b"%PDF-1.4 v5")]
         text = body_text(m)
         assert "Shall I send" not in text and "I'll send the" not in text and "attached" in text, text
+
+
+def test_follow_ups_owed_take_the_daily_limit_before_new_businesses(tmp_path):
+    """The owner (21 Dec 2026): every business gets its follow-up 3 to 5 days later. With more follow-ups owed in
+    the next days than the account's limit allows, no new business is started; the due ones go out first."""
+    from leadgen.outreach import engine as E
+
+    leads = [lead(i, f"Cafe {i}", email=f"hi@cafe{i}.in", category="Cafe", priority="High") for i in range(1, 6)]
+    sess, client = sheet_with(leads)
+    clock, store, smtp = Clock(ts(2026, 12, 14, 11)), india_store(tmp_path), SmtpWorld()
+    for i in range(300):
+        store.conn.execute("INSERT INTO threads(email, lead_key, stage, step, first_sent, last_sent, next_due, "
+                           "updated_at) VALUES(?,?,?,?,?,?,?,?)",
+                           (f"owed{i}@shop{i}.in", f"k{i}", "active", 1, clock() - 2 * 86400, clock() - 2 * 86400,
+                            clock() + 86400 * (1 + i % 3), clock()))
+    store.conn.commit()
+    runner(india_cfg(), store, client, clock, smtp).run()
+    assert smtp.sent == []                                           # nothing due yet, and no room for new ones
+    now = 1000.0 * 86400
+    late = {"step": 1, "first_sent": now - 9 * 86400, "next_due": now - 5 * 86400}
+    fresh = {"step": 1, "first_sent": now - 4 * 86400, "next_due": now - 1}
+    second = {"step": 2, "first_sent": now - 9 * 86400, "next_due": now - 6 * 86400}
+    assert sorted([second, late, fresh], key=lambda t: E._follow_up_rank(t, now)) == [fresh, late, second]
 
 
 # -- network drops while sending (night hardening, 20 Dec 2026) ------------------------------------

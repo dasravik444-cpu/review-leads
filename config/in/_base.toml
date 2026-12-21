@@ -143,14 +143,16 @@ enabled = true
 # 2 December 2026 (the owner, after das.ravik002's own alerts landed in his spam folder): 100 a day per account,
 # evenly - about 4 an hour around the clock - to rebuild the accounts' standing with Gmail. Raise later only when
 # test e-mails land in the inbox again.
-plan = [[12, 50]]
-plan_then = [12, 50]
+# 21 December 2026 (the owner): every Gmail account at most 30 to 50 cold e-mails a day, follow-ups included - 25
+# every 12 hours (50 a day); a new account 30, 40, then 50 a day.
+plan = [[12, 25]]
+plan_then = [12, 25]
 # A NEW Gmail account (29 November 2026: das.ravik003 was locked, das.ravik008 took its place; the owner: "start slow
 # and then increase it, don't wanna land in the spam section") starts slower, e-mails per day, 2 days each:
 #   30, 50, 75 - then plan_then (100 a day) from day 7 on.
 # An account counts as new when its address changes in settings.txt (or the robot starts with no memory for it).
-new_account_plan = [[48, 60], [48, 100], [48, 150]]
-max_per_24h = 100
+new_account_plan = [[48, 60], [48, 80], [48, 100]]
+max_per_24h = 50
 max_per_run = 40           # e-mails in one hourly run at most (catching up after the night's lead search)
 spread_minutes = 45        # each run's e-mails spread evenly over 45 minutes (17 e-mails: one every ~2.5 minutes)...
 min_gap_seconds = 60       # ... never closer than a minute apart from one account ...
@@ -206,7 +208,9 @@ first = """{greeting}
 # brochure (Aurenflow-Business-Ads-v5.pdf, the same file as WorldReach's; put in place by  import ), the first e-mail
 # (still the short first_text_only words; {overview_line} says the overview is attached, or asks "Shall I send the
 # 3-page overview?" if an e-mail goes without it) and the follow-ups, plus the yes reply.
-pdf_on_first = true
+# 21 December 2026 (the owner): NO PDF on the first e-mail (it asks "Shall I send the 3-page overview?"); the v5
+# brochure goes on the follow-ups instead, which say it is attached.
+pdf_on_first = false
 pdf_on_follow_ups = true
 pdf_on_yes = true
 pdf_off_accounts = []            # (2-4 December: das.ravik002 without the PDF - now everyone's first e-mail)

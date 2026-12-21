@@ -84,3 +84,10 @@ The owner asked to bring every outreach robot to the same level as WorldReach (t
 - Sending hours (Ravik, 18-19 December 2026), India time, Monday to Saturday: about 72% of the e-mails 9 AM - 5 PM
   (core_share), follow-ups and leftovers 7-9 AM and 5-8 PM (edge_start/edge_end), never at night; max_per_24h unchanged
   (config/in/_base.toml and leadgen/market.py email_hours/email_days, kept the same). WhatsApp hours unchanged.
+- Volume, PDF and follow-ups (owner, 21 Dec 2026, replacing the 2 Dec "100 a day" and the 20 Dec "PDF on every
+  e-mail"): each Gmail account at most 30 to 50 cold e-mails a day, follow-ups included (plan 25 every 12 hours,
+  max_per_24h 50; a new account 30, 40, 50); no own domain or Google Workspace for now; NO PDF on the first e-mail
+  (pdf_on_first = false, it asks "Shall I send the 3-page overview?"), the v5 brochure on the follow-ups
+  (pdf_on_follow_ups, which say it is attached); every business its first follow-up 3 to 5 days later: due follow-ups
+  first (the 5-day window closing soonest first), and new businesses only as many as leave room for the follow-ups
+  owed in the next days (engine._room_for_new). The same on WorldReach / Intl 2 / Intl 3.

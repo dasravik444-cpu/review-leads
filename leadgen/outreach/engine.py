@@ -119,6 +119,19 @@ def edge_weight(e: dict) -> float:
     return (1 - share) / share * core / edge
 
 
+
+FOLLOW_UP_WINDOW_DAYS = 5.5   # owner, 21 Dec 2026: the follow-up 3 to 5 days after the first e-mail
+
+
+def _follow_up_rank(t, now: float) -> tuple:
+    """Order of the due follow-ups: first follow-ups (step 1 so far) still inside the 5-day window, closing soonest
+    first; then first follow-ups that are late; then the later follow-ups."""
+    first = int(t["step"] or 1) == 1
+    age = now - float(t["first_sent"] or now)
+    in_window = first and age <= FOLLOW_UP_WINDOW_DAYS * 86400
+    return (0 if in_window else 1 if first else 2, -age if in_window else float(t["next_due"] or 0))
+
+
 class Outreach:
     def __init__(self, cfg, store, *, client=None, sender=None, inbox=None, live: bool | None = None,
                  max_emails: int | None = None, now_fn=time.time, sleep_fn=time.sleep, rng=None, use_sheet: bool = True,
@@ -751,8 +764,11 @@ class Outreach:
         sup = {r["value"] for r in self.store.q("SELECT value FROM suppression")}
         blocked = lambda *vals: any(v and v.lower() in sup for v in vals)  # noqa: E731
         # 1. follow-ups that are due
-        for t in self.store.q("SELECT * FROM threads WHERE stage='active' AND next_due IS NOT NULL AND next_due <= ? ORDER BY next_due",
-                              (now,)):
+        # (owner, 21 Dec 2026: every business gets a follow-up 3 to 5 days after the first e-mail) first follow-ups
+        # still inside their 5-day window go first (closing soonest first), then late ones, then the later follow-ups
+        due = self.store.q("SELECT * FROM threads WHERE stage='active' AND next_due IS NOT NULL AND next_due <= ? "
+                           "ORDER BY next_due", (now,))
+        for t in sorted(due, key=lambda t: _follow_up_rank(t, now)):
             if len(out) >= n:
                 break
             lead = self.by_key.get(t["lead_key"])
@@ -764,7 +780,11 @@ class Outreach:
                 self.store.conn.execute("UPDATE threads SET stage='opted_out', next_due=NULL, updated_at=? WHERE email=?", (now, t["email"]))
                 continue
             out.append({"kind": "followup", "step": t["step"] + 1, "email": t["email"], "lead": lead or self._stub(t), "thread": t})
-        # 2. new conversations, best leads first
+        # 2. new conversations, best leads first - only as many as leave room for the follow-ups owed (21 Dec 2026)
+        if self.max_emails is None:
+            n = min(n, len(out) + self._room_for_new(now))
+        if len(out) >= n:
+            return out
         used_emails = {r["email"] for r in self.store.q("SELECT email FROM threads")}
         used_leads = {r["lead_key"] for r in self.store.q("SELECT DISTINCT lead_key FROM threads")}
         # One channel at a time: a business waiting in the WhatsApp Queue (it had no e-mail address when it was
@@ -869,6 +889,33 @@ class Outreach:
             keys.add("name:" + name)
         return keys
 
+    def _room_for_new(self, now: float) -> int:
+        """How many first e-mails this account may start now so that every follow-up stays inside its daily limit
+        (owner, 21 Dec 2026: a follow-up 3 to 5 days later for every business). Over the next first-follow-up days
+        plus one, the account has (its daily limit x sending days); the follow-ups already owed in that time come
+        first, and each new first e-mail needs two places: itself and its own follow-up."""
+        e = self.o["email"]
+        fu = e.get("follow_up_days") or []
+        if not fu:
+            return 10**6
+        cap = int(e.get("max_per_24h") or 0) or 10**6
+        if getattr(self, "cap", 0):
+            cap = min(cap, int(self.cap))
+        horizon = int(fu[0]) + 1
+        start = self._local()
+        skip = {str(d) for d in e.get("skip_dates") or []}
+        days = sum(1 for i in range(horizon) if DAY_NAMES[(start + timedelta(days=i)).weekday()] in e["days"]
+                   and (start + timedelta(days=i)).date().isoformat() not in skip)
+        owed = self.store.scalar("SELECT COUNT(*) FROM threads WHERE stage='active' AND next_due IS NOT NULL "
+                                 "AND next_due <= ?", (now + horizon * 86400,), 0)
+        sent = self.store.scalar("SELECT COUNT(*) FROM sends WHERE day=? AND status IN ('sent','invalid')",
+                                 (start.date().isoformat(),), 0)
+        room = max(0, (cap * max(1, days) - sent - owed) // 2)
+        if room == 0 and owed:
+            self.notes.append(f"no new first e-mails for now: {owed} follow-up(s) owed in the next {horizon} days "
+                              "take the daily limit first")
+        return room
+
     def _stub(self, t) -> Lead:
         return Lead(key=t["lead_key"], lead_id=t["lead_id"] or "", business=t["business"] or "")
 
@@ -900,7 +947,8 @@ class Outreach:
         subject = t["subject"] if (t["subject"] or "").lower().startswith("re:") else f"Re: {t['subject']}"
         ids = self.store.msgids(t)
         # The same PDF on the follow-ups (owner, 20 Dec 2026: every outreach e-mail carries it).
-        atts = self.attachments if e.get("pdf_on_follow_ups") and e.get("pdf_on_first", True) else []
+        # 21 Dec 2026: also when the first e-mail went without it (the owner: the PDF on the follow-ups instead).
+        atts = self.attachments if e.get("pdf_on_follow_ups") else []
         ctx["overview_line"] = T.OVERVIEW_ATTACHED if atts else T.OVERVIEW_ASK
         body = T.render(follow_ups[min(item["step"] - 2, len(follow_ups) - 1)], ctx)
         return build_message(sender_name=s.get("name", ""), sender_addr=addr, to=item["email"], subject=subject, body=body,
