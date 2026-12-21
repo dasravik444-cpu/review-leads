@@ -1559,3 +1559,26 @@ def test_what_a_run_could_not_write_to_an_unreachable_sheet_is_written_by_the_ne
     assert store.get("sheet_pending") == {}
     runner(cfg_with(), store, client, clock, smtp, imap).run()             # written once, not again
     assert len(tab(sess, "Replies")) == 1 and len(tab(sess, "WhatsApp Queue")) == 1
+
+
+def test_an_address_whose_domain_takes_no_e_mail_is_dropped_before_the_first_e_mail(tmp_path):
+    """The owner (21 Dec 2026): drop bad addresses before sending. A DNS lookup of the business's own domain only;
+    free-mail addresses are not looked up, and an unknown answer (no internet) never drops an address."""
+    class FakeMX:
+        def __init__(self, answers):
+            self.answers, self.asked = answers, []
+
+        def has_mx(self, domain):
+            self.asked.append(domain)
+            return self.answers.get(domain)
+
+    store = OutreachStore(str(tmp_path / "o.sqlite"))
+    sess, client = sheet_with(LEADS)
+    smtp = SmtpWorld()
+    mx = FakeMX({"leafcafe.in": False, "royalbanquet.in": None})          # leafcafe.in: no mail server any more
+    code, s = runner(cfg_with(), store, client, Clock(ts(2026, 10, 14, 11)), smtp, mx=mx, max_emails=3).run()
+    to = sorted(m["To"] for m in smtp.sent)
+    assert "hello@leafcafe.in" not in to and "info@leafcafe.in" not in to
+    assert "events@royalbanquet.in" in to and "brew@gmail.com" in to       # unknown and free mail: sent as before
+    assert "gmail.com" not in mx.asked
+    assert s["no_mail_server"] >= 1 and store.suppressed("hello@leafcafe.in")

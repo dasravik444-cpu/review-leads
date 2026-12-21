@@ -62,3 +62,14 @@ def _clean_env(monkeypatch):
               "GOOGLE_SERVICE_ACCOUNT_JSON", "GOOGLE_SERVICE_ACCOUNT_FILE", "GOOGLE_APPLICATION_CREDENTIALS",
               "GOOGLE_PLACES_API_KEY", "BRAVE_API_KEY", "GITHUB_STEP_SUMMARY"):
         monkeypatch.delenv(k, raising=False)
+
+
+@pytest.fixture(autouse=True)
+def _no_real_mail_server_lookups(monkeypatch, request):
+    """The e-mail run asks DNS whether a business's domain takes e-mail before a first e-mail (21 Dec 2026). The tests'
+    businesses have made-up domains: the lookup answers "unknown" here (never drops), unless a test sets its own."""
+    if "real_mx" in request.keywords:
+        return
+    from leadgen.enrich import emails
+
+    monkeypatch.setattr(emails.MXChecker, "has_mx", lambda self, domain: None)

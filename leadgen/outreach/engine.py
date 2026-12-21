@@ -28,6 +28,7 @@ from ..enrich.emails import ROLE_LOCALS
 from ..quality import is_chain
 from .classify import bounce_reason, snippet
 from .inbox import GmailInbox
+from ..enrich.emails import MXChecker
 from .leads import (FREE_MAIL, STATUS_BOUNCED, STATUS_DONE, STATUS_EMAILED, STATUS_FOLLOWUP, STATUS_INTERESTED,
                     STATUS_LETTER_QUEUED, STATUS_LETTER_SENT, STATUS_OPTED_IN, STATUS_OPTED_OUT, STATUS_REPLIED,
                     STATUS_WHATSAPP, Lead, email_domain, read_leads)
@@ -122,7 +123,8 @@ class Outreach:
     def __init__(self, cfg, store, *, client=None, sender=None, inbox=None, live: bool | None = None,
                  max_emails: int | None = None, now_fn=time.time, sleep_fn=time.sleep, rng=None, use_sheet: bool = True,
                  attach: str | None = None, bcc: str = "", lane: tuple[int, int] | None = None, whatsapp: bool = True,
-                 tab_suffix: str = "", also_stores: list[str] | tuple = (), test_to: list[str] | tuple = ()):
+                 tab_suffix: str = "", also_stores: list[str] | tuple = (), test_to: list[str] | tuple = (),
+                 mx=None):
         self.cfg, self.store = cfg, store
         self.o = cfg["outreach"]
         # Several Gmail accounts (scripts/local_run.py): each one is a "lane" with its own memory (store) and its own
@@ -177,7 +179,11 @@ class Outreach:
         self.code = 0
         self.stats = {"new": 0, "followups": 0, "bounces": 0, "positive": 0, "negative": 0, "other": 0,
                       "wa_queued": 0, "wa_done": 0, "planned": 0, "letters_queued": 0, "not_emailed_by_rule": 0,
-                      "not_a_fit": 0}
+                      "not_a_fit": 0, "no_mail_server": 0}
+        # Before a first e-mail to an address on the business's own domain: does that domain still take e-mail?
+        # (owner, 21 Dec 2026: "drop bad addresses before sending"). A DNS lookup only - no mail server is contacted;
+        # a lookup that fails (no internet, DNS trouble) never drops an address. Tests pass mx=None.
+        self.mx = mx if mx is not None else MXChecker()
         self.letter_rows: list[list] = []
         self.status_updates: dict[str, str] = {}
         self.new_replies: list[dict] = []
@@ -827,6 +833,11 @@ class Outreach:
                 if addr in used_emails or blocked(addr, "@" + dom):
                     continue
                 if e["one_per_domain"] and dom not in FREE_MAIL and dom in used_domains:
+                    continue
+                if dom not in FREE_MAIL and self.mx.has_mx(dom) is False:
+                    # the domain has no mail server any more (expired, or e-mail hosting stopped): it would bounce
+                    self.stats["no_mail_server"] += 1
+                    self.store.suppress(addr, "email", "its domain takes no e-mail (checked before sending)", "check")
                     continue
                 out.append({"kind": "new", "step": 1, "email": addr, "lead": lead, "thread": None})
                 used_emails.add(addr)
