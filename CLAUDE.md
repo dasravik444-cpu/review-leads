@@ -104,3 +104,8 @@ The owner asked to bring every outreach robot to the same level as WorldReach (t
   opening is the SEEN sentence the offer depends on, it stays and the team's sentence goes in front of it. Greeting,
   offer, question, signature, footer, follow-ups and every daily limit are unchanged. A time budget per run (420 s, 12
   openings) keeps sending on time. Everything is logged in table team_log and the Sheet tab "Agent Team" (India Agent Team, one per account): fit decision, fact, sentence, page, opening sent or why the standard went, and sent/bounced/replied.
+- Spare places to new businesses (owner, 23 Dec 2026: "minimum 100 per day" for each robot; "Yes, push and go live" to
+  "once today's due follow-ups are out, each mailbox fills its spare places with new businesses"): _room_for_new also
+  allows today's limit minus today's sends minus the follow-ups due by the end of today, so a mailbox is no longer idle
+  while its follow-ups fall due on later days; follow-ups owed later may go a day or two after their 3-5 day window.
+  Daily limits, the climb to 100, bounce pauses and Gmail refusals are unchanged.

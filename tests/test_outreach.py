@@ -1405,7 +1405,18 @@ def test_follow_ups_owed_take_the_daily_limit_before_new_businesses(tmp_path):
                             clock() + 86400 * (1 + i % 3), clock()))
     store.conn.commit()
     runner(india_cfg(), store, client, clock, smtp).run()
-    assert smtp.sent == []                                           # nothing due yet, and no room for new ones
+    # nothing due today: today's places go to new businesses (owner, 23 Dec 2026), the owed ones keep their days
+    assert smtp.sent and all(m["To"].startswith("hi@cafe") for m in smtp.sent)
+    # follow-ups due by the end of today keep their places: no new business takes them
+    store2, smtp2 = india_store(tmp_path / "b"), SmtpWorld()
+    for i in range(300):
+        store2.conn.execute("INSERT INTO threads(email, lead_key, stage, step, first_sent, last_sent, next_due, "
+                            "updated_at, subject) VALUES(?,?,?,?,?,?,?,?,?)",
+                            (f"today{i}@shop{i}.in", f"t{i}", "active", 1, clock() - 4 * 86400, clock() - 4 * 86400,
+                             clock() + 3600 * (3 + i % 5), clock(), "hello"))
+    store2.conn.commit()
+    runner(india_cfg(), store2, client, clock, smtp2).run()
+    assert not any(m["To"].startswith("hi@cafe") for m in smtp2.sent)
     now = 1000.0 * 86400
     late = {"step": 1, "first_sent": now - 9 * 86400, "next_due": now - 5 * 86400}
     fresh = {"step": 1, "first_sent": now - 4 * 86400, "next_due": now - 1}

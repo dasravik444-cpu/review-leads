@@ -945,6 +945,15 @@ class Outreach:
         sent = self.store.scalar("SELECT COUNT(*) FROM sends WHERE day=? AND status IN ('sent','invalid')",
                                  (start.date().isoformat(),), 0)
         room = max(0, (cap * max(1, days) - sent - owed) // 2)
+        # Today's places no follow-up can use are not left empty (owner, 23 Dec 2026: "minimum 100 per day"; yes to
+        # "once today's due follow-ups are out, each mailbox fills its spare places with new businesses"): the
+        # follow-ups due by the end of today keep theirs; later ones may go a day or two after their window.
+        day_end = (start.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)).timestamp()
+        due_today = self.store.scalar("SELECT COUNT(*) FROM threads WHERE stage='active' AND next_due IS NOT NULL "
+                                      "AND next_due < ?", (day_end,), 0)
+        spare = max(0, cap - sent - due_today)
+        if spare > room:
+            return spare
         if room == 0 and owed:
             self.notes.append(f"no new first e-mails for now: {owed} follow-up(s) owed in the next {horizon} days "
                               "take the daily limit first")
