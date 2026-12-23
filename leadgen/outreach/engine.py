@@ -1374,7 +1374,7 @@ class Outreach:
         sheet.rewrite("preview", self.preview)
         if self.live and (self.team is not None or self.qualifier is not None):
             from ..team import live as TEAM
-            sheet.rewrite("team", TEAM.sheet_rows(self.store, tz, fmt_local))
+            sheet.rewrite("team", TEAM.sheet_rows(self.store, tz, fmt_local, leads=self.by_key))
         for name in ("replies", "whatsapp", "letters"):
             if todo[name]:
                 sheet.append(name, todo[name])

@@ -60,7 +60,7 @@ def test_chain_skipped_and_checked_opening_sent_and_failed_check_sends_the_stand
     assert by["Leaf Cafe"]["E-mail Used"] == "team" and by["Leaf Cafe"]["Opening Sent"] == OPENING
     assert by["Leaf Cafe"]["Status"].startswith("sent") and by["Leaf Cafe"]["Fit"] == "keep"
     assert by["Royal Banquet"]["E-mail Used"] == "standard" and by["Royal Banquet"]["Why Standard"].startswith("checker")
-    assert by["key2"]["Fit"] == "skip" and by["key2"]["E-mail Used"] == "no e-mail"
+    assert by["Chain Cafe"]["Fit"] == "skip" and by["Chain Cafe"]["E-mail Used"] == "no e-mail"
 
 
 def test_off_changes_nothing(tmp_path, monkeypatch):
