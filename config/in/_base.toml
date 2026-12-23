@@ -145,14 +145,19 @@ enabled = true
 # test e-mails land in the inbox again.
 # 21 December 2026 (the owner): every Gmail account at most 30 to 50 cold e-mails a day, follow-ups included - 25
 # every 12 hours (50 a day); a new account 30, 40, then 50 a day.
-plan = [[12, 25]]
-plan_then = [12, 25]
+# 22-23 December 2026 (the owner): at least 100 a day per Gmail account, reached slowly without bans: 60, 70, 80,
+# 90, then 100 a day. An account with bounces close to the brake (9.6% or more) sends no more than its best
+# recent day until it is clean again (engine._health_cap); the brakes below still pause it.
+plan = [[24, 60], [24, 70], [24, 80], [24, 90]]
+plan_then = [24, 100]
 # A NEW Gmail account (29 November 2026: das.ravik003 was locked, das.ravik008 took its place; the owner: "start slow
 # and then increase it, don't wanna land in the spam section") starts slower, e-mails per day, 2 days each:
 #   30, 50, 75 - then plan_then (100 a day) from day 7 on.
 # An account counts as new when its address changes in settings.txt (or the robot starts with no memory for it).
-new_account_plan = [[48, 60], [48, 80], [48, 100]]
-max_per_24h = 50
+# 22-23 December 2026: a new account 6, 8, 10, 15, 20, 30, 40, 50, 60, 70, 80, 90 a day (a day each), then 100.
+new_account_plan = [[24, 6], [24, 8], [24, 10], [24, 15], [24, 20], [24, 30], [24, 40], [24, 50], [24, 60],
+                    [24, 70], [24, 80], [24, 90]]
+max_per_24h = 100
 max_per_run = 40           # e-mails in one hourly run at most (catching up after the night's lead search)
 spread_minutes = 45        # each run's e-mails spread evenly over 45 minutes (17 e-mails: one every ~2.5 minutes)...
 min_gap_seconds = 60       # ... never closer than a minute apart from one account ...

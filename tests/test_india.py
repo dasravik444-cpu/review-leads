@@ -74,9 +74,9 @@ def test_india_outreach_has_its_own_tabs_no_prices_and_runs_every_day():
     from leadgen.outreach import plan as P
 
     totals = [round(P.allowed(e["plan"], e["plan_then"], h)) for h in (6, 12, 18, 24, 48, 72, 96)]
-    assert totals == [12, 25, 38, 50, 100, 150, 200]
-    assert e["max_per_24h"] == 50                                    # your ceiling, follow-ups included
-    assert [round(P.allowed(e["new_account_plan"], e["plan_then"], h)) for h in (48, 96, 144)] == [60, 140, 240]
+    assert totals == [15, 30, 45, 60, 130, 210, 300]     # 22-23 Dec 2026: 60, 70, 80, 90, then 100 a day
+    assert e["max_per_24h"] == 100                                   # your ceiling, follow-ups included
+    assert [round(P.allowed(e["new_account_plan"], e["plan_then"], h)) for h in (48, 96, 144)] == [14, 39, 89]
     assert e["pdf_on_first"] is False and e["pdf_on_follow_ups"] is True and 3 <= e["follow_up_days"][0] <= 5
     # the bounce brakes stop a bad batch, not a normal day: at ~9% bounces a whole day's e-mails still go out
     assert (e["pause_bounce_rate"], e["pause_min_sends"], e["pause_min_bounces"]) == (0.12, 60, 8)

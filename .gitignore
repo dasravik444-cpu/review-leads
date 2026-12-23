@@ -45,3 +45,4 @@ secrets/*
 !secrets/README.txt
 data/
 /*.json
+.venv

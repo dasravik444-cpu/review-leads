@@ -114,7 +114,7 @@ def test_safe_plan(monkeypatch, oc):
     assert o.o["email"]["max_per_24h"] == 40 and o.o["email"]["plan_then"] == SAFE_PLAN["plan_then"]
     monkeypatch.delenv("SENDING_PLAN")
     o = Outreach(cfg, OutreachStore(":memory:"), use_sheet=False, live=False)
-    assert o.o["email"]["max_per_24h"] == 50
+    assert o.o["email"]["max_per_24h"] == 100
 
 
 def test_laptop_searches_longer(monkeypatch):

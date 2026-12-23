@@ -91,3 +91,7 @@ The owner asked to bring every outreach robot to the same level as WorldReach (t
   (pdf_on_follow_ups, which say it is attached); every business its first follow-up 3 to 5 days later: due follow-ups
   first (the 5-day window closing soonest first), and new businesses only as many as leave room for the follow-ups
   owed in the next days (engine._room_for_new). The same on WorldReach / Intl 2 / Intl 3.
+- Volume (owner, 22-23 Dec 2026, replacing 30 to 50): at least 100 a day per Gmail account, reached slowly without
+  bans. Older accounts 60, 70, 80, 90, then 100 a day (plan / plan_then, max_per_24h 100); a new account 6, 8, 10, 15,
+  20, 30 ... 90, then 100 (new_account_plan). engine._health_cap: an account whose bounces come close to the brake
+  (80% of pause_bounce_rate) sends no more than its best recent day; Gmail's own limit (gmail_cap) still holds.

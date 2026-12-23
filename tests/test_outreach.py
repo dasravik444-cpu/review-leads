@@ -825,16 +825,17 @@ def test_an_account_that_had_stopped_before_its_address_was_remembered_starts_th
     assert keep.get("sender_address") == stopped.get("sender_address") == "me@gmail.com"
 
 
-def test_a_new_account_in_india_starts_with_30_a_day_and_reaches_50_after_4_days():
+def test_a_new_account_in_india_starts_with_6_a_day_and_reaches_100_slowly():
     from leadgen.config import load_config
     from leadgen.outreach import plan as sending_plan
 
     e = load_config("config/in/outreach.toml")["outreach"]["email"]
     per_day = [round(sending_plan.allowed(e["new_account_plan"], e["plan_then"], 24 * (d + 1))
                      - sending_plan.allowed(e["new_account_plan"], e["plan_then"], 24 * d)) for d in range(20)]
-    assert per_day[:6] == [30, 30, 40, 40, 50, 50] and set(per_day[6:]) == {50}    # 21 December 2026: 50 a day at most
+    # 22-23 December 2026: 6, 8, 10, 15, 20, 30 ... 90, then 100 a day at most
+    assert per_day[:12] == [6, 8, 10, 15, 20, 30, 40, 50, 60, 70, 80, 90] and set(per_day[12:]) == {100}
     assert per_day == sorted(per_day)                                    # never more one day than the next
-    assert sending_plan.allowed(e["plan"], e["plan_then"], 24) == 50     # the usual plan: 50 a day
+    assert sending_plan.allowed(e["plan"], e["plan_then"], 24) == 60     # an older account: 60, then 70 ... 100
 
 
 def test_several_gmail_accounts_each_email_their_own_share_and_keep_their_own_tab(tmp_path):
@@ -1018,13 +1019,12 @@ def india_day(tmp_path, bounce_every: int):
     return store.scalar("SELECT COUNT(*) FROM sends WHERE status IN ('sent','invalid')", (), 0), store
 
 
-def test_india_settings_send_50_a_day_per_account_at_9_percent_bounces_but_stop_a_bad_batch(tmp_path):
+def test_india_settings_send_100_a_day_per_account_at_9_percent_bounces_but_stop_a_bad_batch(tmp_path):
     sent, store = india_day(tmp_path, 11)                       # ~9% bounce, as on 15 October 2026
-    assert sent == 50 and not float(store.get("paused_until", 0) or 0)
+    assert sent == 100 and not float(store.get("paused_until", 0) or 0)     # 22-23 Dec 2026: 100 a day
     sent, store = india_day(tmp_path, 3)                        # a third of the addresses dead
-    # at 50 a day (21 Dec 2026) the daily limit itself holds a bad batch to 50; the bounce brake (60 e-mails at least)
-    # stops it on the second day
-    assert sent == 50
+    # the bounce brake (60 e-mails at least, 12%) stops a bad batch long before the day's 100
+    assert sent < 100 and float(store.get("paused_until", 0) or 0)
 
 
 def test_a_bounce_pause_the_brake_would_not_make_now_is_lifted_and_a_real_one_stays(tmp_path):
@@ -1398,7 +1398,7 @@ def test_follow_ups_owed_take_the_daily_limit_before_new_businesses(tmp_path):
     leads = [lead(i, f"Cafe {i}", email=f"hi@cafe{i}.in", category="Cafe", priority="High") for i in range(1, 6)]
     sess, client = sheet_with(leads)
     clock, store, smtp = Clock(ts(2026, 12, 14, 11)), india_store(tmp_path), SmtpWorld()
-    for i in range(300):
+    for i in range(700):
         store.conn.execute("INSERT INTO threads(email, lead_key, stage, step, first_sent, last_sent, next_due, "
                            "updated_at) VALUES(?,?,?,?,?,?,?,?)",
                            (f"owed{i}@shop{i}.in", f"k{i}", "active", 1, clock() - 2 * 86400, clock() - 2 * 86400,
@@ -1608,3 +1608,19 @@ def test_an_address_whose_domain_takes_no_e_mail_is_dropped_before_the_first_e_m
     assert "events@royalbanquet.in" in to and "brew@gmail.com" in to       # unknown and free mail: sent as before
     assert "gmail.com" not in mx.asked
     assert s["no_mail_server"] >= 1 and store.suppressed("hello@leafcafe.in")
+
+
+def test_an_account_close_to_the_bounce_brake_does_not_grow_past_its_best_day(tmp_path):
+    """Owner, 22-23 Dec 2026: up to 100 a day "without getting banned". Bounces near the brake (80% of its rate) hold
+    the account at its best recent day; a clean account follows the plan."""
+    sess, client = sheet_with([])
+    clock = Clock(ts(2026, 12, 23, 11))
+    for bad_share, held in ((0.11, True), (0.02, False)):
+        store = india_store(tmp_path, f"h{bad_share}.sqlite")
+        for i in range(70):            # yesterday: 70 sent, some bounced ('invalid')
+            status = "invalid" if i < int(70 * bad_share) else "sent"
+            store.conn.execute("INSERT INTO sends(email,lead_key,step,sent_at,day,status) VALUES(?,?,?,?,?,?)",
+                               (f"a{i}@x{i}.in", "k", 1, clock() - 86400 - i, "2026-12-22", status))
+        store.conn.commit()
+        o = runner(india_cfg(), store, client, clock, SmtpWorld())
+        assert (o._health_cap() == 70) if held else (o._health_cap() is None)

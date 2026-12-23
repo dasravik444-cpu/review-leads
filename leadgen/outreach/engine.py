@@ -583,11 +583,28 @@ class Outreach:
         """Gmail stops an account for a day at about 500 e-mails in 24 hours (follow-ups count): never near that."""
         cap = sending_plan.own_cap(int(self.o["email"].get("max_per_24h") or 0), self.store.get("gmail_cap"),
                                    self.store.get("gmail_cap_at"), self.now())
+        if (h := self._health_cap()) is not None:
+            cap = min(cap, h) if cap > 0 else h
         if cap <= 0:
             return 10**9
         sent = self.store.scalar("SELECT COUNT(*) FROM sends WHERE sent_at>=? AND status IN ('sent','invalid')",
                                  (self.now() - 86400,), 0)
         return max(0, cap - sent)
+
+    def _health_cap(self) -> int | None:
+        """The account's health (owner, 22-23 Dec 2026: "reach 100 a day without getting banned"): with bounces close to
+        the bounce brake (80% of its rate: 9.6% in India, of at least pause_min_sends e-mails since the last pause), the plan
+        may not take the account above its best day of the last week; None when it is healthy and the plan decides."""
+        e = self.o["email"]
+        now = self.now()
+        sent, bounced = self._bounce_window()            # as the bounce brake counts them ('invalid' = bounced)
+        hold = 0.8 * float(e.get("pause_bounce_rate") or 0.05)    # close to the brake: growth stops
+        if not (sent >= int(e.get("pause_min_sends") or 20) and bounced / sent >= hold):
+            return None
+        today = self._local(now).date().isoformat()
+        best = self.store.scalar("SELECT MAX(n) FROM (SELECT COUNT(*) AS n FROM sends WHERE sent_at>=? AND day<? AND "
+                                 "status IN ('sent','invalid') GROUP BY day)", (now - 7 * 86400, today), 0)
+        return max(5, int(best)) if best else None
 
     def _window(self, local: datetime) -> tuple[bool, str, datetime]:
         """(may e-mails go out now, why not, when today's sending ends). Sending hours are window_start..window_end and,
