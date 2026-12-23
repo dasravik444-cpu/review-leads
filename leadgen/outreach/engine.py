@@ -150,7 +150,7 @@ class Outreach:
         self.whatsapp = whatsapp
         if tab_suffix:
             tabs = dict(self.o["tabs"])
-            for k in ("outreach", "preview"):
+            for k in ("outreach", "preview", "team"):
                 tabs[k] = f"{tabs[k]}{tab_suffix}"
             self.o = {**self.o, "tabs": tabs}
         # The repository is public: the owner's number and alert address can come from GitHub secrets instead.
@@ -182,6 +182,15 @@ class Outreach:
         if live is None:
             live = self.o["mode"] == "live" or os.environ.get("OUTREACH_LIVE", "").strip().lower() in ("1", "true", "yes")
         self.live = live
+        # The chain filter and the agent team (owner, 23 Dec 2026, ported from WorldReach): settings.txt QUALIFIER=yes
+        # skips chains, franchises and larger firms by their website before a first e-mail; TEAM=yes lets the team
+        # write a checked opening sentence (the checker gates it; anything short of a pass sends the standard e-mail).
+        from . import qualify as Q
+        from ..team import live as TEAM
+        flag = lambda k: os.environ.get(k, "").strip().lower() in ("1", "yes", "true", "on")   # noqa: E731
+        self.qualifier = Q.Qualifier(store) if flag("QUALIFIER") else None
+        self.team = TEAM.LiveTeam(store, self.o) if self.live and flag("TEAM") else None
+        self.qualified_out = 0
         addr = os.environ.get("OUTREACH_GMAIL_ADDRESS", "").strip()
         pw = os.environ.get("OUTREACH_GMAIL_APP_PASSWORD", "").strip()
         self.sender = sender if sender is not None else (GmailSender(addr, pw) if addr and pw else None)
@@ -859,6 +868,14 @@ class Outreach:
                 continue
             if blocked(*[p for p, _ in lead.phones], *lead.whatsapp):
                 continue
+            if self.qualifier is not None and not lead.opted_in and lead.website:
+                verdict = self.qualifier.judge(lead) if self.live else self.qualifier.cached(lead)
+                if self.live and verdict is None:
+                    continue        # this run's reading time is spent: judged on the next run, not sent unjudged
+                if verdict is not None and not verdict[0]:
+                    self.stats["not_a_fit"] += 1
+                    self.qualified_out += 1
+                    continue
             # Guessed addresses are never used where consent may only be inferred from a published address (AU).
             guessed_ok = e["include_unverified"] and rule != "published_role"
             pool = lead.emails + (lead.unverified_emails if guessed_ok else [])
@@ -954,6 +971,8 @@ class Outreach:
             first = e.get("first_text_only") or None
             ctx["overview_line"] = T.OVERVIEW_ATTACHED if atts else T.OVERVIEW_ASK
             body = T.render(first or e.get("first") or tx["first"], ctx)
+            if self.team is not None:
+                body = self.team.first_body(lead, ctx, subject, body)
             msg = build_message(sender_name=s.get("name", ""), sender_addr=addr, to=item["email"], subject=subject, body=body,
                                 attachments=atts or None)
             if self.bcc:
@@ -1065,6 +1084,8 @@ class Outreach:
         with self.store.tx():
             self.store.conn.execute("INSERT INTO sends(email,lead_key,step,msgid,sent_at,day,status,error) VALUES(?,?,?,?,?,?,?,?)",
                                     (addr, lead.key, item["step"], msgid, now, today, status, res.detail[:300] if not res.ok else None))
+            if self.team is not None and item["kind"] == "new":
+                self.team.sent(lead, addr, self.sender.address if self.sender else "", msgid, today, now)
             if status == "invalid":
                 self.store.suppress(addr, "email", f"rejected by the mail server ({res.code})", "bounce")
                 if item["thread"] is None:
@@ -1351,6 +1372,9 @@ class Outreach:
         self.store.set("sheet_pending", todo)
         sheet.rewrite("outreach", self._outreach_rows())
         sheet.rewrite("preview", self.preview)
+        if self.live and (self.team is not None or self.qualifier is not None):
+            from ..team import live as TEAM
+            sheet.rewrite("team", TEAM.sheet_rows(self.store, tz, fmt_local))
         for name in ("replies", "whatsapp", "letters"):
             if todo[name]:
                 sheet.append(name, todo[name])
@@ -1422,6 +1446,15 @@ class Outreach:
 
     def _summary(self, status: str) -> dict:
         self._rule_note()
+        if self.qualified_out:
+            note = f"{self.qualified_out} business(es) skipped as a chain, franchise or larger firm (their website)"
+            if note not in self.notes:
+                self.notes.append(note)
+        if self.team is not None and (self.team.stats["team"] or self.team.stats["standard"]):
+            note = (f"agent team: {self.team.stats['team']} first e-mail(s) with a checked opening, "
+                    f"{self.team.stats['standard']} with the standard one")
+            if note not in self.notes:
+                self.notes.append(note)
         return {"status": status, "mode": "live" if self.live else "dry-run", **self.stats,
                 "daily_limit": getattr(self, "cap", None), "notes": self.notes}
 

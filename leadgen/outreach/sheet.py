@@ -25,6 +25,8 @@ TABS = {
     "replies": ["Received", "Lead ID", "Business", "Email", "Phone", "Reply Type", "Reply", "Next Step", "WhatsApp Chat",
                 "Their Ads (Meta)", "Key"],
     "whatsapp": ["Date", "Lead ID", "Business", "Category", "Area", "Number", "Why", "Message", "Open Chat", "Result", "Key"],
+    "team": ["Date", "Lead ID", "Business", "Website", "Fit", "Fit Reason", "Fact Found", "Their Sentence", "Page",
+             "Opening Sent", "E-mail Used", "Why Standard", "Status", "Mailbox", "Key"],
     "dnc": ["Email or Phone", "Reason", "Added", "Source"],
     "letters": ["Date", "Lead ID", "Business", "To (person)", "Street", "Postcode", "City", "Letter", "Preview Link",
                 "Result", "Key"],

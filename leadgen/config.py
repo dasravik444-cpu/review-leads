@@ -105,7 +105,8 @@ DEFAULTS: dict = {
         "boost_categories": [],
         "hooks": {}, "audience": {},
         "tabs": {"outreach": "Outreach", "preview": "Email Preview", "replies": "Replies", "whatsapp": "WhatsApp Queue",
-                 "dnc": "Do Not Contact", "report": "Outreach Report", "letters": "Letters"},
+                 "dnc": "Do Not Contact", "report": "Outreach Report", "letters": "Letters",
+                 "team": "Agent Team"},
     },
 }
 

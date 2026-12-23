@@ -118,6 +118,7 @@ replies = "India Replies"
 whatsapp = "India WhatsApp Queue"
 dnc = "Do Not Contact"              # shared with the US: a "no" counts everywhere
 report = "India Outreach Report"
+team = "India Agent Team"
 letters = "India Letters"
 
 [outreach.sender]

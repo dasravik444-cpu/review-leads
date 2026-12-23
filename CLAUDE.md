@@ -95,3 +95,12 @@ The owner asked to bring every outreach robot to the same level as WorldReach (t
   bans. Older accounts 60, 70, 80, 90, then 100 a day (plan / plan_then, max_per_24h 100); a new account 6, 8, 10, 15,
   20, 30 ... 90, then 100 (new_account_plan). engine._health_cap: an account whose bounces come close to the brake
   (80% of pause_bounce_rate) sends no more than its best recent day; Gmail's own limit (gmail_cap) still holds.
+- The agent team live (owner, 23 Dec 2026: "Agent team on AR, WorldReach, Intl 2 and Intl 3, running live: researcher,
+  qualifier (chain filter already live), writer for the opening only, and the checker gating every e-mail. If an opening
+  fails the check, the standard e-mail goes out. Qwen writes openings while the Gemini key is refused"): settings.txt
+  TEAM=yes switches on leadgen/team/live.py, QUALIFIER=yes leadgen/outreach/qualify.py (both ported from WorldReach). For a first e-mail the
+  researcher takes one checked fact from the business's own website, the writer makes ONE opening sentence of it, and
+  the checker (rules plus the laptop's model) must pass it; otherwise the standard e-mail goes. When the standard
+  opening is the SEEN sentence the offer depends on, it stays and the team's sentence goes in front of it. Greeting,
+  offer, question, signature, footer, follow-ups and every daily limit are unchanged. A time budget per run (420 s, 12
+  openings) keeps sending on time. Everything is logged in table team_log and the Sheet tab "Agent Team" (India Agent Team, one per account): fit decision, fact, sentence, page, opening sent or why the standard went, and sent/bounced/replied.
